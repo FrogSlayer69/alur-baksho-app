@@ -3859,11 +3859,21 @@ svg {
   }
   .box-subtab svg { width: 14px; height: 14px; }
 
-  /* Mobile Box Chat: viewport-fitted shell + touch-ergonomic inputs + compact GIF drawer */
+  /* Mobile Box Chat: viewport-fitted shell strictly above 68px bottom bar + zero page scroll */
+  body.mobile-chat-active .view-container {
+    padding-bottom: 10px;
+  }
+  body.mobile-chat-active .box-banner {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  body.mobile-chat-active .box-banner-title p {
+    display: none;
+  }
   .box-chat-shell {
-    height: calc(100dvh - 216px);
-    min-height: 295px;
-    max-height: calc(100dvh - 196px);
+    height: calc(100dvh - 294px - env(safe-area-inset-bottom, 0px));
+    min-height: 260px;
+    max-height: calc(100dvh - 284px - env(safe-area-inset-bottom, 0px));
     border-radius: 15px;
   }
   .box-chat-messages {
