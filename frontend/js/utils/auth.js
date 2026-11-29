@@ -1,4 +1,4 @@
-// Shared Authentication, Avatar Chrome, & Profile/Rizz Editor Helpers for Alur Baksho V2
+// Shared Authentication, Avatar Chrome, & Logout Helpers for Alur Baksho V2
 
 function renderAvatarElement(element, username, imageUrl) {
   if (!element) return;
@@ -19,8 +19,22 @@ function renderAvatarElement(element, username, imageUrl) {
   }
 }
 
+function isPasswordRecoveryUrl() {
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  return (
+    hash.includes('type=recovery') ||
+    search.includes('type=recovery') ||
+    search.includes('recovery=1')
+  );
+}
+
 async function redirectIfAuthenticated() {
   if (!supabaseClient) {
+    hidePotatoLoader();
+    return false;
+  }
+  if (isPasswordRecoveryUrl()) {
     hidePotatoLoader();
     return false;
   }
@@ -56,7 +70,7 @@ async function handleLogout() {
   showPotatoLoader('Packing your baksho...');
   try {
     if (supabaseClient) {
-      await supabaseClient.auth.signOut();
+      await supabaseClient.auth.signOut({ scope: 'local' });
     }
   } finally {
     clearStoredAuth();
@@ -104,6 +118,10 @@ function populateUserChrome(user) {
       });
     }
   }
+
+  document.querySelectorAll('[data-read-receipts-toggle]').forEach((toggle) => {
+    toggle.checked = user.readReceiptsEnabled !== false;
+  });
 }
 
 function wireLogoutButtons() {
@@ -116,6 +134,7 @@ function wireLogoutButtons() {
 }
 
 window.renderAvatarElement = renderAvatarElement;
+window.isPasswordRecoveryUrl = isPasswordRecoveryUrl;
 window.redirectIfAuthenticated = redirectIfAuthenticated;
 window.protectPage = protectPage;
 window.handleLogout = handleLogout;

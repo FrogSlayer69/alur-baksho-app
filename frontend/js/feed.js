@@ -22,6 +22,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeBoxSubtab = 'stories'; // 'stories' | 'chat' | 'members'
   let activeChatChannel = null;
   let notifChannel = null;
+  let presenceChannel = null;
+  let heartbeatInterval = null;
+
+  const onlinePresenceUserIds = new Set([currentUser.id]);
+  let allChatReadsByBox = new Map(); // boxId -> Array<{ box_id, user_id, last_read_message_id, last_read_at }>
+  let unseenChatCountByBox = new Map(); // boxId -> count
 
   let allProfilesById = new Map();
   let allBoxesById = new Map();
@@ -110,20 +116,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     return firstWord.slice(0, 12) + '…';
   }
 
+  function isUserActive(userId) {
+    if (!userId) return false;
+    if (userId === currentUser.id) return true;
+    if (onlinePresenceUserIds.has(userId)) return true;
+    const prof = allProfilesById.get(userId);
+    return Boolean(prof?.last_seen_at && isTimestampRecentlyActive(prof.last_seen_at));
+  }
+
+  function refreshPresenceIndicatorsInDom() {
+    document.querySelectorAll('[data-presence-user]').forEach((dot) => {
+      const uid = dot.dataset.presenceUser;
+      dot.classList.toggle('is-online', isUserActive(uid));
+    });
+    updateSingleBoxOnlineBadge();
+  }
+
+  function updateSingleBoxOnlineBadge() {
+    if (!activeBoxId) return;
+    const countEl = document.getElementById('single-box-online-count');
+    if (!countEl) return;
+    const activeInBox = allBoxMembers.filter((m) => m.box_id === activeBoxId && isUserActive(m.user_id)).length;
+    countEl.textContent = `${Math.max(1, activeInBox)} active`;
+  }
+
   // =========================================================================
   // DATA LOADING (SUPABASE V2 TABLES, VIEW, & RPC)
   // =========================================================================
   async function loadSocialGraphAndNotifications() {
     const client = ensureSupabaseReady();
 
-    const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
-      client.from('v2_profiles').select('id, username, avatar_url, rizz, created_at'),
+    const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes, readsRes, msgSummaryRes] = await Promise.all([
+      client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at'),
       client.from('v2_boxes').select('id, name, description, accent_emoji, created_by, created_at').order('created_at', { ascending: false }),
       client.from('v2_box_members').select('box_id, user_id, role, joined_at'),
       client.from('v2_recent_boxes').select('box_id, visited_at').eq('user_id', currentUser.id).order('visited_at', { ascending: false }).limit(12),
       client.from('v2_saved_posts').select('post_id').eq('user_id', currentUser.id),
       client.from('v2_notifications').select('id, recipient_id, actor_id, type, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
-      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
+      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false }),
+      client.from('v2_box_chat_reads').select('box_id, user_id, last_read_message_id, last_read_at'),
+      client.from('v2_box_messages').select('id, box_id, user_id, created_at').order('created_at', { ascending: false }).limit(300)
     ]);
 
     allProfilesById = new Map();
@@ -156,6 +188,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
+    allChatReadsByBox = new Map();
+    const myLastReadAtByBox = new Map();
+    (readsRes.data || []).forEach((r) => {
+      if (!allChatReadsByBox.has(r.box_id)) allChatReadsByBox.set(r.box_id, []);
+      allChatReadsByBox.get(r.box_id).push(r);
+      if (r.user_id === currentUser.id) {
+        myLastReadAtByBox.set(r.box_id, new Date(r.last_read_at).getTime());
+      }
+    });
+
+    unseenChatCountByBox = new Map();
+    (msgSummaryRes.data || []).forEach((msg) => {
+      if (!myBoxIds.has(msg.box_id) || msg.user_id === currentUser.id) return;
+      const lastReadMs = myLastReadAtByBox.get(msg.box_id) || 0;
+      const msgMs = new Date(msg.created_at).getTime();
+      if (msgMs > lastReadMs) {
+        unseenChatCountByBox.set(msg.box_id, (unseenChatCountByBox.get(msg.box_id) || 0) + 1);
+      }
+    });
+
     recentBoxVisits = (recentRes.data || []).filter((r) => myBoxIds.has(r.box_id) && allBoxesById.has(r.box_id));
     savedPostIds = new Set((savedRes.data || []).map((s) => s.post_id));
     notifications = notifRes.data || [];
@@ -165,6 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateRailStats();
     renderHomeChips();
     renderRailRecentBoxes();
+    refreshPresenceIndicatorsInDom();
   }
 
   async function loadAllPosts() {
@@ -181,7 +234,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         .from('v2_comments_feed')
         .select('id, post_id, parent_comment_id, content, is_anonymous, created_at, public_user_id, author_username, author_avatar, is_mine')
         .order('created_at', { ascending: true }),
-      client.from('v2_profiles').select('id, username, avatar_url, rizz, created_at')
+      client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
     ]);
 
     if (postsRes.error) {
@@ -381,10 +434,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     myBoxes.forEach((box) => {
       const compact = shortBoxName(box.name);
+      const unseen = unseenChatCountByBox.get(box.id) || 0;
       html += `
         <button type="button" class="yt-chip" data-chip-box="${escapeHtml(box.id)}" title="Open ${escapeHtml(box.name)}">
           <span>${escapeHtml(box.accent_emoji || '🥔')}</span>
           <span>${escapeHtml(compact)}</span>
+          ${unseen > 0 ? `<span class="unseen-chat-badge">${unseen}</span>` : ''}
         </button>
       `;
     });
@@ -425,13 +480,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // =========================================================================
   // RENDER POST CARDS (#1 Nested Comments, #2 Custom Reactions, #3 4-Buttons, #9 Hidden Anon)
   // =========================================================================
-  function renderAvatarMarkup(username, imageUrl, extraClass = '') {
+  function renderAvatarMarkup(username, imageUrl, extraClass = '', userId = null) {
     const initials = escapeHtml(getInitials(username));
     const cls = `avatar ${extraClass}`.trim();
-    if (imageUrl) {
-      return `<div class="${cls}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(username)} avatar" loading="lazy"></div>`;
-    }
-    return `<div class="${cls}">${initials}</div>`;
+    const inner = imageUrl
+      ? `<div class="${cls}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(username)} avatar" loading="lazy"></div>`
+      : `<div class="${cls}">${initials}</div>`;
+
+    if (!userId) return inner;
+    const smClass = extraClass.includes('comment-avatar') ? 'avatar-presence-sm' : '';
+    const onlineCls = isUserActive(userId) ? 'is-online' : '';
+    return `<span class="avatar-presence-wrap ${smClass}">${inner}<span class="presence-dot ${onlineCls}" data-presence-user="${escapeHtml(userId)}" title="Active now"></span></span>`;
   }
 
   function buildNestedCommentsMarkup(post) {
@@ -468,7 +527,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const avatarHtml = isAnon
         ? `<div class="avatar comment-avatar anon-avatar" title="Anonymous Potato">🕵️</div>`
-        : `<div class="${clickableCls}" ${authorAttr}>${renderAvatarMarkup(c.author_username, c.author_avatar, 'comment-avatar')}</div>`;
+        : `<div class="${clickableCls}" ${authorAttr}>${renderAvatarMarkup(c.author_username, c.author_avatar, 'comment-avatar', c.public_user_id)}</div>`;
 
       const isReplyingHere =
         activeReplyTarget && activeReplyTarget.postId === post.id && activeReplyTarget.commentId === rootId && activeReplyTarget.triggerId === c.id;
@@ -587,7 +646,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="post-head">
           <div class="post-author">
             <div class="clickable-user" data-user-card="${escapeHtml(post.user_id)}">
-              ${renderAvatarMarkup(post.username, post.userImageUrl)}
+              ${renderAvatarMarkup(post.username, post.userImageUrl, '', post.user_id)}
             </div>
             <div class="post-author-info">
               <div class="post-author-row">
@@ -753,18 +812,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   // =========================================================================
   function renderBoxCardMarkup(box) {
     const memberCount = allBoxMembers.filter((m) => m.box_id === box.id).length;
+    const onlineCount = allBoxMembers.filter((m) => m.box_id === box.id && isUserActive(m.user_id)).length;
+    const unseenCount = unseenChatCountByBox.get(box.id) || 0;
     const myRole = myRoleByBoxId.get(box.id) || 'member';
     return `
       <article class="box-card" data-open-box="${escapeHtml(box.id)}">
         <div class="box-card-top">
           <span class="box-emoji-badge">${escapeHtml(box.accent_emoji || '🥔')}</span>
-          <div style="min-width:0;">
-            <h3>${escapeHtml(box.name)}</h3>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <h3>${escapeHtml(box.name)}</h3>
+              ${unseenCount > 0 ? `<span class="unseen-chat-badge" title="${unseenCount} unseen chat messages">${unseenCount} new</span>` : ''}
+            </div>
           </div>
         </div>
         <p>${escapeHtml(box.description || 'Private crew baksho for stories and live group chat.')}</p>
         <div class="box-card-meta">
-          <span>${memberCount} ${memberCount === 1 ? 'chef' : 'chefs'}</span>
+          <span>${memberCount} ${memberCount === 1 ? 'chef' : 'chefs'}${onlineCount > 0 ? ` · 🟢 ${onlineCount} active` : ''}</span>
           <span class="role-pill">${myRole === 'admin' ? '👑 ADMIN' : 'MEMBER'}</span>
         </div>
       </article>
@@ -867,6 +931,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const memberCount = allBoxMembers.filter((m) => m.box_id === boxId).length;
     document.getElementById('single-box-members-tab-label').textContent = `Members (${memberCount})`;
+    updateSingleBoxOnlineBadge();
+    updateSingleBoxChatUnreadPill(boxId);
 
     switchMainView('single-box');
     setSingleBoxSubtab(initialSubtab);
@@ -888,6 +954,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     await setupBoxChatAndLoadMessages(boxId);
   }
 
+  function updateSingleBoxChatUnreadPill(boxId) {
+    const unreadPill = document.getElementById('single-box-chat-unread');
+    if (!unreadPill) return;
+    const count = unseenChatCountByBox.get(boxId) || 0;
+    if (count > 0) {
+      unreadPill.textContent = count > 99 ? '99+' : String(count);
+      unreadPill.hidden = false;
+    } else {
+      unreadPill.hidden = true;
+    }
+  }
+
   function setSingleBoxSubtab(tab) {
     activeBoxSubtab = tab;
     document.querySelectorAll('[data-box-tab]').forEach((btn) => {
@@ -903,6 +981,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (tab === 'chat') {
       const chatList = document.getElementById('box-chat-messages');
       if (chatList) chatList.scrollTop = chatList.scrollHeight;
+      markActiveBoxChatSeen();
     } else if (tab === 'members') {
       renderSingleBoxMembers();
     }
@@ -928,9 +1007,54 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // #16 REALTIME GROUP CHAT FOR EACH BOX
+  // #16 REALTIME GROUP CHAT + MESSENGER SEEN / UNSEEN READ RECEIPTS
   // =========================================================================
   let boxChatMessages = [];
+  let activeBoxReadRows = []; // { box_id, user_id, last_read_message_id, last_read_at }
+
+  async function markActiveBoxChatSeen() {
+    if (!activeBoxId || activeMainView !== 'single-box' || activeBoxSubtab !== 'chat') return;
+    if (document.visibilityState === 'hidden') return;
+    if (!boxChatMessages.length) return;
+
+    const latestMsg = boxChatMessages[boxChatMessages.length - 1];
+    const nowIso = new Date(Math.max(Date.now(), new Date(latestMsg.created_at).getTime())).toISOString();
+
+    unseenChatCountByBox.set(activeBoxId, 0);
+    updateSingleBoxChatUnreadPill(activeBoxId);
+    renderHomeChips();
+
+    const client = ensureSupabaseReady();
+    const { data } = await client
+      .from('v2_box_chat_reads')
+      .upsert(
+        {
+          box_id: activeBoxId,
+          user_id: currentUser.id,
+          last_read_message_id: latestMsg.id,
+          last_read_at: nowIso
+        },
+        { onConflict: 'box_id,user_id' }
+      )
+      .select('box_id, user_id, last_read_message_id, last_read_at')
+      .maybeSingle();
+
+    if (data) {
+      activeBoxReadRows = [
+        ...activeBoxReadRows.filter((r) => r.user_id !== currentUser.id),
+        data
+      ];
+      allChatReadsByBox.set(activeBoxId, activeBoxReadRows);
+    }
+  }
+
+  function renderSeenMiniAvatar(profile, username) {
+    const initials = escapeHtml(getInitials(username));
+    if (profile?.avatar_url) {
+      return `<span class="seen-mini-avatar" title="Seen by ${escapeHtml(username)}"><img src="${escapeHtml(profile.avatar_url)}" alt="${escapeHtml(username)}"></span>`;
+    }
+    return `<span class="seen-mini-avatar" title="Seen by ${escapeHtml(username)}">${initials}</span>`;
+  }
 
   function renderChatMessages() {
     const container = document.getElementById('box-chat-messages');
@@ -941,26 +1065,97 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="empty-state" style="margin:auto;border:0;background:transparent;">
           <div style="font-size:28px;">💬</div>
           <h3>Start the Box conversation</h3>
-          <p>Messages here update live for every chef in this Box.</p>
+          <p>Messages here update live with Messenger-style Seen &amp; Unseen indicators.</p>
         </div>
       `;
       return;
     }
 
+    // Map each other member (who has read receipts enabled) to the furthest message they've seen
+    const seenReadersByMsgId = new Map();
+    const otherVisibleReads = activeBoxReadRows.filter((r) => {
+      if (r.user_id === currentUser.id) return false;
+      const prof = allProfilesById.get(r.user_id);
+      return prof ? prof.read_receipts_enabled !== false : true;
+    });
+
+    otherVisibleReads.forEach((readRow) => {
+      const readMs = new Date(readRow.last_read_at).getTime();
+      let furthestMsg = null;
+      for (let i = boxChatMessages.length - 1; i >= 0; i--) {
+        const m = boxChatMessages[i];
+        if (new Date(m.created_at).getTime() <= readMs) {
+          furthestMsg = m;
+          break;
+        }
+      }
+      if (furthestMsg) {
+        if (!seenReadersByMsgId.has(furthestMsg.id)) seenReadersByMsgId.set(furthestMsg.id, []);
+        seenReadersByMsgId.get(furthestMsg.id).push(readRow.user_id);
+      }
+    });
+
+    // Find currentUser's latest sent message in this Box
+    let myLatestMsg = null;
+    for (let i = boxChatMessages.length - 1; i >= 0; i--) {
+      if (boxChatMessages[i].user_id === currentUser.id) {
+        myLatestMsg = boxChatMessages[i];
+        break;
+      }
+    }
+
     container.innerHTML = boxChatMessages
       .map((msg) => {
         const isMine = msg.user_id === currentUser.id;
-        const username = msg.profile?.username || 'Chef';
-        const avatarUrl = msg.profile?.avatar_url || null;
+        const username = msg.profile?.username || allProfilesById.get(msg.user_id)?.username || 'Chef';
+        const avatarUrl = msg.profile?.avatar_url || allProfilesById.get(msg.user_id)?.avatar_url || null;
+        const readersHere = seenReadersByMsgId.get(msg.id) || [];
+        const isMyLatest = myLatestMsg && myLatestMsg.id === msg.id;
+
+        let receiptHtml = '';
+        if (currentUser.readReceiptsEnabled === false) {
+          if (isMyLatest) {
+            receiptHtml = `<div class="chat-receipt-row"><span class="chat-receipt-label">✓ Sent · Read receipts off</span></div>`;
+          }
+        } else if (readersHere.length > 0) {
+          const avatarsMarkup = readersHere
+            .slice(0, 5)
+            .map((uid) => {
+              const p = allProfilesById.get(uid);
+              return renderSeenMiniAvatar(p, p?.username || 'Chef');
+            })
+            .join('');
+          const seenNames = readersHere
+            .map((uid) => allProfilesById.get(uid)?.username || 'Chef')
+            .join(', ');
+          receiptHtml = `
+            <div class="chat-receipt-row" title="Seen by ${escapeHtml(seenNames)}">
+              <div class="seen-avatars-stack">${avatarsMarkup}</div>
+              ${isMine ? `<span class="chat-receipt-label is-seen">Seen</span>` : ''}
+            </div>
+          `;
+        } else if (isMyLatest) {
+          // Check if any other member has read past myLatestMsg.created_at on a later message
+          const anyoneSeenMyLatest = otherVisibleReads.some(
+            (r) => new Date(r.last_read_at).getTime() >= new Date(msg.created_at).getTime()
+          );
+          receiptHtml = anyoneSeenMyLatest
+            ? `<div class="chat-receipt-row"><span class="chat-receipt-label is-seen">✓✓ Seen</span></div>`
+            : `<div class="chat-receipt-row"><span class="chat-receipt-label">✓ Sent · Unseen</span></div>`;
+        }
+
         return `
           <div class="chat-msg ${isMine ? 'mine' : ''}">
             <div class="clickable-user" data-user-card="${escapeHtml(msg.user_id)}">
-              ${renderAvatarMarkup(username, avatarUrl, 'comment-avatar')}
+              ${renderAvatarMarkup(username, avatarUrl, 'comment-avatar', msg.user_id)}
             </div>
-            <div class="chat-bubble">
-              <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
-              <div>${escapeHtml(msg.content)}</div>
-              <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}</span>
+            <div class="chat-msg-col">
+              <div class="chat-bubble">
+                <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
+                <div>${escapeHtml(msg.content)}</div>
+                <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}</span>
+              </div>
+              ${receiptHtml}
             </div>
           </div>
         `;
@@ -974,14 +1169,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     cleanupBoxRealtimeChat();
     const client = ensureSupabaseReady();
 
-    const { data } = await client
-      .from('v2_box_messages')
-      .select('id, box_id, user_id, content, created_at')
-      .eq('box_id', boxId)
-      .order('created_at', { ascending: true })
-      .limit(120);
+    const [msgRes, readsRes] = await Promise.all([
+      client
+        .from('v2_box_messages')
+        .select('id, box_id, user_id, content, created_at')
+        .eq('box_id', boxId)
+        .order('created_at', { ascending: true })
+        .limit(120),
+      client
+        .from('v2_box_chat_reads')
+        .select('box_id, user_id, last_read_message_id, last_read_at')
+        .eq('box_id', boxId)
+    ]);
 
-    boxChatMessages = (data || []).map((row) => ({
+    activeBoxReadRows = readsRes.data || [];
+    allChatReadsByBox.set(boxId, activeBoxReadRows);
+
+    boxChatMessages = (msgRes.data || []).map((row) => ({
       id: row.id,
       box_id: row.box_id,
       user_id: row.user_id,
@@ -991,6 +1195,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }));
 
     renderChatMessages();
+    if (activeBoxSubtab === 'chat') {
+      await markActiveBoxChatSeen();
+    }
 
     activeChatChannel = client
       .channel(`v2-box-chat-${boxId}`)
@@ -1001,21 +1208,46 @@ document.addEventListener('DOMContentLoaded', async () => {
           const incoming = payload.new;
           if (!incoming || boxChatMessages.some((m) => m.id === incoming.id)) return;
 
-          let senderProfile = allBoxMembers.find((m) => m.user_id === incoming.user_id)?.profile;
+          let senderProfile = allProfilesById.get(incoming.user_id) || null;
           if (!senderProfile) {
             const { data: prof } = await client
               .from('v2_profiles')
-              .select('id, username, avatar_url')
+              .select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
               .eq('id', incoming.user_id)
               .maybeSingle();
-            senderProfile = prof || { username: 'Chef', avatar_url: null };
+            if (prof) {
+              allProfilesById.set(prof.id, prof);
+              senderProfile = prof;
+            }
           }
 
           boxChatMessages.push({
             ...incoming,
-            profile: senderProfile
+            profile: senderProfile || { username: 'Chef', avatar_url: null }
           });
+
+          if (activeMainView === 'single-box' && activeBoxSubtab === 'chat' && document.visibilityState !== 'hidden') {
+            await markActiveBoxChatSeen();
+          } else if (incoming.user_id !== currentUser.id) {
+            unseenChatCountByBox.set(boxId, (unseenChatCountByBox.get(boxId) || 0) + 1);
+            updateSingleBoxChatUnreadPill(boxId);
+          }
           renderChatMessages();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'v2_box_chat_reads', filter: `box_id=eq.${boxId}` },
+        async () => {
+          const { data: freshReads } = await client
+            .from('v2_box_chat_reads')
+            .select('box_id, user_id, last_read_message_id, last_read_at')
+            .eq('box_id', boxId);
+          if (freshReads) {
+            activeBoxReadRows = freshReads;
+            allChatReadsByBox.set(boxId, freshReads);
+            renderChatMessages();
+          }
         }
       )
       .subscribe();
@@ -1040,13 +1272,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         const username = m.profile?.username || 'Chef';
         const avatarUrl = m.profile?.avatar_url || null;
         const isTargetAdmin = m.role === 'admin';
+        const activeNow = isUserActive(m.user_id);
 
         return `
           <div class="member-row">
             <div class="member-info clickable-user" data-user-card="${escapeHtml(m.user_id)}">
-              ${renderAvatarMarkup(username, avatarUrl)}
+              ${renderAvatarMarkup(username, avatarUrl, '', m.user_id)}
               <div>
-                <strong>${escapeHtml(username)}</strong>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${escapeHtml(username)}</strong>
+                  ${activeNow ? `<span class="presence-status-pill online" style="padding:2px 7px;font-size:10px;"><span class="presence-inline-dot"></span>Active</span>` : ''}
+                </div>
                 <span style="display:block;font-size:11.5px;color:var(--text-muted);">
                   ${m.profile?.rizz ? escapeHtml(m.profile.rizz.slice(0, 60)) : 'Tap to view Rizz card'}
                 </span>
@@ -1079,7 +1315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const { data: profile, error } = await client
       .from('v2_profiles')
-      .select('id, username, avatar_url, rizz, created_at')
+      .select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
       .eq('id', targetUserId)
       .maybeSingle();
 
@@ -1088,6 +1324,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    allProfilesById.set(profile.id, profile);
+
     renderAvatarElement(document.getElementById('profile-modal-avatar'), profile.username, profile.avatar_url);
     document.getElementById('profile-modal-name').textContent = profile.username;
 
@@ -1095,6 +1333,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('profile-modal-joined').textContent = !Number.isNaN(joinedDate.getTime())
       ? `Chef since ${joinedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`
       : 'Alur Baksho Chef';
+
+    const onlineNow = isUserActive(profile.id);
+    const modalDot = document.getElementById('profile-modal-presence-dot');
+    const modalPill = document.getElementById('profile-modal-presence-pill');
+    const modalPresenceText = document.getElementById('profile-modal-presence-text');
+    modalDot?.classList.toggle('is-online', onlineNow);
+    modalPill?.classList.toggle('online', onlineNow);
+    if (modalPresenceText) {
+      modalPresenceText.textContent = onlineNow
+        ? 'Active now'
+        : profile.last_seen_at
+        ? `Active ${calculateTimeDifference(profile.last_seen_at)}`
+        : 'Offline';
+    }
 
     document.getElementById('profile-modal-rizz').textContent =
       profile.rizz && profile.rizz.trim()
@@ -1705,6 +1957,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('edit-profile-username').value = currentUser.username || '';
     document.getElementById('edit-profile-rizz').value = currentUser.rizz || '';
+    const editReceiptsToggle = document.getElementById('edit-profile-read-receipts');
+    if (editReceiptsToggle) editReceiptsToggle.checked = currentUser.readReceiptsEnabled !== false;
     document.getElementById('edit-profile-error').hidden = true;
     if (editAvatarInput) editAvatarInput.value = '';
     if (editAvatarStatus) editAvatarStatus.textContent = 'Keep current photo';
@@ -1732,6 +1986,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     const username = document.getElementById('edit-profile-username').value.trim();
     const rizz = document.getElementById('edit-profile-rizz').value.trim().slice(0, 280);
+    const readReceiptsEnabled = document.getElementById('edit-profile-read-receipts')?.checked !== false;
     const file = editAvatarInput?.files?.[0] || null;
     const errEl = document.getElementById('edit-profile-error');
     const saveBtn = document.getElementById('edit-profile-save-btn');
@@ -1753,7 +2008,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const { error } = await client
         .from('v2_profiles')
-        .update({ username, rizz, avatar_url: avatarUrl })
+        .update({ username, rizz, avatar_url: avatarUrl, read_receipts_enabled: readReceiptsEnabled })
         .eq('id', currentUser.id);
 
       if (error) throw new Error(error.message);
@@ -1761,13 +2016,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentUser.username = username;
       currentUser.rizz = rizz;
       currentUser.userImageUrl = avatarUrl;
+      currentUser.readReceiptsEnabled = readReceiptsEnabled;
       setStoredUser(currentUser);
       populateUserChrome(currentUser);
 
       editProfileDialog.close();
       await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
       rerenderActiveFeeds();
-      showToast('Chef profile & Rizz updated!');
+      if (activeMainView === 'single-box' && activeBoxSubtab === 'chat') {
+        renderChatMessages();
+      }
+      showToast('Chef profile & privacy settings updated!');
     } catch (err) {
       errEl.textContent = err.message || 'Could not update profile.';
       errEl.hidden = false;
@@ -1804,7 +2063,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let req = client
       .from('v2_profiles')
-      .select('id, username, avatar_url, rizz')
+      .select('id, username, avatar_url, rizz, last_seen_at')
       .neq('id', currentUser.id)
       .order('username', { ascending: true })
       .limit(15);
@@ -1827,11 +2086,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const targetBoxId = getBoxIdFn();
     resultsContainer.innerHTML = data
       .map((u) => {
+        allProfilesById.set(u.id, { ...(allProfilesById.get(u.id) || {}), ...u });
         const inTargetBox = targetBoxId && allBoxMembers.some((m) => m.box_id === targetBoxId && m.user_id === u.id);
         return `
           <div class="member-row">
             <div class="member-info clickable-user" data-user-card="${escapeHtml(u.id)}">
-              ${renderAvatarMarkup(u.username, u.avatar_url, 'comment-avatar')}
+              ${renderAvatarMarkup(u.username, u.avatar_url, 'comment-avatar', u.id)}
               <div>
                 <strong>${escapeHtml(u.username)}</strong>
                 <span style="display:block;font-size:11px;color:var(--text-muted);">
@@ -2553,12 +2813,143 @@ document.addEventListener('DOMContentLoaded', async () => {
     rerenderActiveFeeds();
   }
 
+  // Settings Read-Receipts Toggle & Change Password Modal
+  document.getElementById('settings-read-receipts-toggle')?.addEventListener('change', async (e) => {
+    const enabled = Boolean(e.target.checked);
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_profiles')
+      .update({ read_receipts_enabled: enabled })
+      .eq('id', currentUser.id);
+
+    if (error) {
+      e.target.checked = !enabled;
+      showToast(error.message || 'Could not update read-receipt preference.');
+      return;
+    }
+
+    currentUser.readReceiptsEnabled = enabled;
+    setStoredUser(currentUser);
+    populateUserChrome(currentUser);
+    if (allProfilesById.has(currentUser.id)) {
+      allProfilesById.get(currentUser.id).read_receipts_enabled = enabled;
+    }
+    if (activeMainView === 'single-box' && activeBoxSubtab === 'chat') {
+      renderChatMessages();
+    }
+    showToast(enabled ? 'Read receipts turned on.' : 'Read receipts turned off — your Seen status is hidden.');
+  });
+
+  const changePasswordDialog = document.getElementById('change-password-dialog');
+  const changePasswordFeedback = document.getElementById('change-password-feedback');
+
+  function openChangePasswordModal() {
+    if (changePasswordFeedback) changePasswordFeedback.hidden = true;
+    document.getElementById('change-password-form')?.reset();
+    changePasswordDialog?.showModal();
+  }
+
+  document.getElementById('settings-change-password-btn')?.addEventListener('click', openChangePasswordModal);
+
+  document.getElementById('change-password-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newPass = document.getElementById('feed-new-password')?.value || '';
+    const confirmPass = document.getElementById('feed-confirm-password')?.value || '';
+    const saveBtn = document.getElementById('change-password-save-btn');
+    if (changePasswordFeedback) changePasswordFeedback.hidden = true;
+
+    if (newPass.length < 8) {
+      changePasswordFeedback.textContent = 'Choose a password with at least 8 characters.';
+      changePasswordFeedback.className = 'form-message form-message-error';
+      changePasswordFeedback.hidden = false;
+      return;
+    }
+    if (newPass !== confirmPass) {
+      changePasswordFeedback.textContent = 'Passwords do not match.';
+      changePasswordFeedback.className = 'form-message form-message-error';
+      changePasswordFeedback.hidden = false;
+      return;
+    }
+
+    saveBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      const { error } = await client.auth.updateUser({ password: newPass });
+      if (error) throw new Error(error.message);
+      changePasswordDialog?.close();
+      showToast('Password updated successfully!');
+    } catch (err) {
+      changePasswordFeedback.textContent = err.message || 'Could not update password.';
+      changePasswordFeedback.className = 'form-message form-message-error';
+      changePasswordFeedback.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  // Realtime Global Online Presence (`v2-global-presence`) + `last_seen_at` Heartbeat
+  function setupGlobalPresenceAndHeartbeat() {
+    if (!supabaseClient) return;
+
+    presenceChannel = supabaseClient.channel('v2-global-presence', {
+      config: { presence: { key: currentUser.id } }
+    });
+
+    const syncPresenceSet = () => {
+      const state = presenceChannel.presenceState() || {};
+      onlinePresenceUserIds.clear();
+      onlinePresenceUserIds.add(currentUser.id);
+      Object.keys(state).forEach((uid) => {
+        if (uid) onlinePresenceUserIds.add(uid);
+      });
+      refreshPresenceIndicatorsInDom();
+    };
+
+    presenceChannel
+      .on('presence', { event: 'sync' }, syncPresenceSet)
+      .on('presence', { event: 'join' }, syncPresenceSet)
+      .on('presence', { event: 'leave' }, syncPresenceSet)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({
+            user_id: currentUser.id,
+            online_at: new Date().toISOString()
+          });
+        }
+      });
+
+    const sendHeartbeat = () => {
+      if (document.visibilityState === 'hidden') return;
+      const nowIso = new Date().toISOString();
+      supabaseClient
+        .from('v2_profiles')
+        .update({ last_seen_at: nowIso })
+        .eq('id', currentUser.id)
+        .then(() => {});
+    };
+
+    heartbeatInterval = window.setInterval(sendHeartbeat, 45000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeat();
+        if (activeMainView === 'single-box' && activeBoxSubtab === 'chat') {
+          markActiveBoxChatSeen();
+        }
+      }
+    });
+  }
+
   // =========================================================================
   // INITIAL BOOT & DEEP-LINK HANDLING (`?post=<uuid>`)
   // =========================================================================
   try {
     await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
     setupNotificationsRealtime();
+    setupGlobalPresenceAndHeartbeat();
+
+    if (typeof isPasswordRecoveryUrl === 'function' && isPasswordRecoveryUrl()) {
+      openChangePasswordModal();
+    }
 
     const params = new URLSearchParams(window.location.search);
     const sharedPostId = params.get('post');

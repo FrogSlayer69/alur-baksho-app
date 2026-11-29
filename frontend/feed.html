@@ -139,10 +139,10 @@
         <button type="button" class="side-nav-item mobile-only-nav mobile-cook-tab" id="mobile-cook-btn">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
-              <ellipse cx="12" cy="13" rx="7.5" ry="5.8"></ellipse>
-              <circle cx="9.5" cy="12" r="0.8" fill="currentColor"></circle>
-              <circle cx="13.8" cy="13.6" r="0.8" fill="currentColor"></circle>
-              <path d="M9 5.2c0 1.3 1.2 1.5 1.2 2.7M13.5 4.5c0 1.4 1.2 1.6 1.2 2.9"></path>
+              <ellipse cx="12" cy="14" rx="7.5" ry="5.5"></ellipse>
+              <circle cx="9.5" cy="13.2" r="1.05" fill="currentColor" stroke="none"></circle>
+              <circle cx="14.2" cy="14.6" r="1.05" fill="currentColor" stroke="none"></circle>
+              <path d="M9.2 4.8c0 1.3 1.2 1.5 1.2 2.8M13.8 4.5c0 1.3 1.2 1.5 1.2 2.8"></path>
             </svg>
           </span>
           <span>Cook</span>
@@ -192,7 +192,10 @@
 
         <!-- #6 Phone-only Profile Tab (Shows User's Profile Image -> Opens Profile/Saved/MyPosts/Theme/Logout Sheet) -->
         <button type="button" class="side-nav-item mobile-only-nav" id="mobile-profile-btn">
-          <span class="nav-profile-avatar" id="mobile-nav-avatar">AB</span>
+          <span class="avatar-presence-wrap avatar-presence-sm">
+            <span class="nav-profile-avatar" id="mobile-nav-avatar">AB</span>
+            <span class="presence-dot is-online" title="Active now"></span>
+          </span>
           <span>Profile</span>
         </button>
       </nav>
@@ -274,7 +277,10 @@
             </div>
           </div>
 
-          <button type="button" id="topbar-avatar" class="topbar-avatar" title="View your Chef Card" aria-label="View your Chef Card">AB</button>
+          <span class="avatar-presence-wrap">
+            <button type="button" id="topbar-avatar" class="topbar-avatar" title="View your Chef Card" aria-label="View your Chef Card">AB</button>
+            <span class="presence-dot is-online" title="Active now"></span>
+          </span>
         </div>
       </header>
 
@@ -300,7 +306,10 @@
         <section class="composer-card" id="home-composer-card" aria-label="Cook your potato">
           <div class="composer-header">
             <div class="composer-user">
-              <div id="composer-avatar" class="avatar avatar-large">AB</div>
+              <span class="avatar-presence-wrap">
+                <div id="composer-avatar" class="avatar avatar-large">AB</div>
+                <span class="presence-dot is-online" title="Active now"></span>
+              </span>
               <div>
                 <strong id="composer-username">Chef</strong>
                 <span>Cook a global story for the Home kitchen</span>
@@ -444,7 +453,11 @@
                 <p id="single-box-desc">Private stories &amp; live chat for box members only.</p>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="single-box-online-pill" class="presence-status-pill online">
+                <span class="presence-inline-dot"></span>
+                <span id="single-box-online-count">1 active</span>
+              </span>
               <span id="single-box-role" class="role-pill">MEMBER</span>
               <button type="button" id="back-to-boxes-btn" class="button button-outline">← Boxes</button>
             </div>
@@ -463,6 +476,7 @@
                 <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 1 1 21 12Z"></path>
               </svg>
               <span>Box Chat</span>
+              <span id="single-box-chat-unread" class="unseen-chat-badge" hidden>0</span>
             </button>
             <button type="button" class="box-subtab" data-box-tab="members">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -652,15 +666,35 @@
           <div id="settings-theme-grid" class="settings-theme-grid"></div>
         </div>
 
+        <!-- Privacy & Read Receipts -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="eyebrow">MESSAGING PRIVACY</span>
+            <h2>Seen &amp; Read Receipts</h2>
+            <p>Control whether other chefs in Box Chat can see when you&rsquo;ve read their messages.</p>
+          </div>
+          <div class="privacy-toggle-row">
+            <div class="privacy-toggle-copy">
+              <strong>Show Read Receipts (Seen status)</strong>
+              <span>When turned off, your mini &ldquo;Seen&rdquo; avatar won&rsquo;t appear under Box Chat messages.</span>
+            </div>
+            <label class="ios-switch" aria-label="Toggle Read Receipts">
+              <input type="checkbox" id="settings-read-receipts-toggle" data-read-receipts-toggle checked>
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+        </div>
+
         <!-- Account Shortcuts -->
         <div class="settings-card">
           <div class="settings-card-header">
             <span class="eyebrow">CHEF ACCOUNT</span>
-            <h2>Profile &amp; Session</h2>
-            <p>Update your username, profile photo, or Rizz bio anytime.</p>
+            <h2>Profile, Password &amp; Session</h2>
+            <p>Update your username, profile photo, Rizz bio, or account password anytime.</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             <button type="button" id="settings-edit-profile-btn" class="button button-dark">Edit Profile &amp; Rizz</button>
+            <button type="button" id="settings-change-password-btn" class="button button-outline">Change Password</button>
             <button type="button" class="button button-outline" data-logout-trigger>Sign out</button>
           </div>
         </div>
@@ -671,7 +705,10 @@
     <aside class="right-rail" aria-label="Chef profile and recent boxes">
       <section class="rail-profile-card">
         <span class="rail-card-kicker">YOUR CHEF CARD</span>
-        <div id="rail-avatar" class="rail-profile-avatar clickable-user" title="Preview your public Chef Card">AB</div>
+        <span class="avatar-presence-wrap avatar-presence-lg rail-avatar-wrap">
+          <div id="rail-avatar" class="rail-profile-avatar clickable-user" title="Preview your public Chef Card">AB</div>
+          <span class="presence-dot is-online" title="Active now"></span>
+        </span>
         <h3 id="rail-username">Chef</h3>
         <p id="rail-rizz" class="rail-rizz-preview">No rizz written yet.</p>
 
@@ -717,9 +754,18 @@
     </div>
 
     <div class="profile-modal-body">
-      <div id="profile-modal-avatar" class="avatar profile-modal-avatar">AB</div>
+      <span class="avatar-presence-wrap avatar-presence-lg">
+        <div id="profile-modal-avatar" class="avatar profile-modal-avatar">AB</div>
+        <span id="profile-modal-presence-dot" class="presence-dot" style="right:4px;bottom:4px;"></span>
+      </span>
       <h2 id="profile-modal-name" class="profile-modal-name">Chef</h2>
-      <span id="profile-modal-joined" class="profile-modal-joined">Joined recently</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="profile-modal-joined" class="profile-modal-joined">Joined recently</span>
+        <span id="profile-modal-presence-pill" class="presence-status-pill">
+          <span class="presence-inline-dot"></span>
+          <span id="profile-modal-presence-text">Offline</span>
+        </span>
+      </div>
 
       <div class="rizz-box">
         <span class="rizz-kicker">✨ RIZZ</span>
@@ -875,6 +921,17 @@
         <img id="edit-profile-avatar-preview" class="avatar-preview-thumb" alt="Avatar preview" hidden>
       </div>
 
+      <div class="privacy-toggle-row" style="margin-top:14px;">
+        <div class="privacy-toggle-copy">
+          <strong>Read Receipts (Seen status)</strong>
+          <span>Let Box Chat members see when you&rsquo;ve read messages</span>
+        </div>
+        <label class="ios-switch" aria-label="Toggle Read Receipts in profile settings">
+          <input type="checkbox" id="edit-profile-read-receipts" data-read-receipts-toggle checked>
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
       <div id="edit-profile-error" class="form-message form-message-error" role="alert" hidden></div>
 
       <div class="dialog-actions">
@@ -1008,6 +1065,38 @@
       <div class="dialog-actions">
         <button type="button" class="button button-outline" data-close-dialog="edit-post-dialog">Cancel</button>
         <button type="submit" id="edit-save-btn" class="button button-dark">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 7: CHANGE PASSWORD DIALOG
+       ==================================================================== -->
+  <dialog id="change-password-dialog" class="app-dialog" aria-labelledby="change-password-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">SECURITY</span>
+        <h2 id="change-password-title">Change Password</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="change-password-dialog" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="change-password-form" novalidate>
+      <label class="field-label" for="feed-new-password">New password</label>
+      <input type="password" id="feed-new-password" class="dialog-input" placeholder="At least 8 characters" autocomplete="new-password" required>
+
+      <label class="field-label" for="feed-confirm-password" style="margin-top:12px;">Confirm new password</label>
+      <input type="password" id="feed-confirm-password" class="dialog-input" placeholder="Repeat new password" autocomplete="new-password" required>
+
+      <div id="change-password-feedback" class="form-message" role="alert" hidden style="margin-top:12px;"></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" data-close-dialog="change-password-dialog">Cancel</button>
+        <button type="submit" id="change-password-save-btn" class="button button-dark">Update Password</button>
       </div>
     </form>
   </dialog>
