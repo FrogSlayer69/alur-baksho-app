@@ -302,75 +302,96 @@
           </button>
         </div>
 
-        <!-- #7 "Cook your potato" Composer + #2 Custom Emoji Reactions -->
-        <section class="composer-card" id="home-composer-card" aria-label="Cook your potato">
-          <div class="composer-header">
-            <div class="composer-user">
-              <span class="avatar-presence-wrap">
-                <div id="composer-avatar" class="avatar avatar-large">AB</div>
-                <span class="presence-dot is-online" title="Active now"></span>
-              </span>
-              <div>
-                <strong id="composer-username">Chef</strong>
-                <span>Cook a global story for the Home kitchen</span>
-              </div>
-            </div>
-            <span class="composer-target-badge">🌍 Global Home</span>
-          </div>
+        <!-- Compact Facebook-style "Let me cook" trigger (Default on Home so posts appear first!) -->
+        <div id="let-me-cook-bar" class="let-me-cook-bar">
+          <span class="avatar-presence-wrap">
+            <div id="let-me-cook-avatar" class="avatar">AB</div>
+            <span class="presence-dot is-online" title="Active now"></span>
+          </span>
+          <button type="button" id="let-me-cook-prompt-btn" class="let-me-cook-prompt">
+            What&rsquo;s sizzling today? Tap to cook your potato...
+          </button>
+          <button type="button" id="let-me-cook-btn" class="let-me-cook-btn">
+            <span>🥔 Let me cook</span>
+          </button>
+        </div>
 
-          <form id="create-post-form" class="composer-form" novalidate>
-            <label class="visually-hidden" for="post-content">Cook your potato</label>
-            <textarea id="post-content" placeholder="Cook your potato... What's sizzling on your mind today?" maxlength="5000" required></textarea>
-
-            <div id="composer-media-preview" class="media-preview-box" hidden>
-              <img id="composer-preview-img" alt="Selected photo preview">
-              <button type="button" id="composer-preview-remove" class="media-preview-remove">Remove photo</button>
-            </div>
-
-            <!-- #2 Custom Emojis Attachment while Posting -->
-            <div class="composer-custom-emojis">
-              <span class="custom-emoji-label">Custom reactions:</span>
-              <input type="text" id="post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🌶️" maxlength="32" aria-label="Custom reaction emojis">
-              <div class="custom-emoji-presets" aria-label="Quick emoji presets">
-                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🥔" title="Add 🥔">🥔</button>
-                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🌶️" title="Add 🌶️">🌶️</button>
-                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="💀" title="Add 💀">💀</button>
-                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="😍" title="Add 😍">😍</button>
-                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="✨" title="Add ✨">✨</button>
-              </div>
-            </div>
-
-            <div class="composer-tools">
-              <div class="composer-image-field">
-                <input type="file" id="post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
-                <label for="post-image-file" class="composer-upload-btn">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
-                    <circle cx="8.5" cy="9.5" r="1.6"></circle>
-                    <path d="m21 15-5-5L5 20"></path>
-                  </svg>
-                  <span>Add photo</span>
-                </label>
-                <span id="composer-file-status" class="file-upload-status"></span>
-              </div>
-
-              <div class="composer-submit-row">
-                <span id="char-counter">0 / 5000</span>
-                <button type="submit" id="post-submit-btn" class="button button-dark">
-                  <span>Cook your potato</span>
-                  <span class="button-arrow" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                      <path d="M5 12h14"></path>
-                      <path d="m13 6 6 6-6 6"></path>
-                    </svg>
+        <!-- #7 "Cook your potato" Composer + #2 Custom Emoji Reactions (Collapsible) -->
+        <div id="home-composer-shell" class="composer-collapse-shell">
+          <div class="composer-collapse-inner">
+            <section class="composer-card" id="home-composer-card" aria-label="Cook your potato">
+              <div class="composer-header">
+                <div class="composer-user">
+                  <span class="avatar-presence-wrap">
+                    <div id="composer-avatar" class="avatar avatar-large">AB</div>
+                    <span class="presence-dot is-online" title="Active now"></span>
                   </span>
-                </button>
+                  <div>
+                    <strong id="composer-username">Chef</strong>
+                    <span>Supports **bold**, ***bold-italic***, `code`, ```js, # headings &amp; links</span>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <span class="composer-target-badge">🌍 Global Home</span>
+                  <button type="button" id="collapse-home-composer-btn" class="composer-collapse-close" title="Hide composer" aria-label="Hide composer">✕</button>
+                </div>
               </div>
-            </div>
 
-            <div id="composer-error" class="form-message form-message-error" role="alert" hidden></div>
-          </form>
-        </section>
+              <form id="create-post-form" class="composer-form" novalidate>
+                <label class="visually-hidden" for="post-content">Cook your potato</label>
+                <textarea id="post-content" placeholder="Cook your potato... Use **bold**, ```js code```, # headings, - lists, or ||spoilers||!" maxlength="5000" required></textarea>
+
+                <div id="composer-media-preview" class="media-preview-box" hidden>
+                  <img id="composer-preview-img" alt="Selected photo preview">
+                  <button type="button" id="composer-preview-remove" class="media-preview-remove">Remove photo</button>
+                </div>
+
+                <!-- #2 Custom Emojis Attachment while Posting -->
+                <div class="composer-custom-emojis">
+                  <span class="custom-emoji-label">Custom reactions:</span>
+                  <input type="text" id="post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🌶️" maxlength="32" aria-label="Custom reaction emojis">
+                  <div class="custom-emoji-presets" aria-label="Quick emoji presets">
+                    <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🥔" title="Add 🥔">🥔</button>
+                    <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🌶️" title="Add 🌶️">🌶️</button>
+                    <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="💀" title="Add 💀">💀</button>
+                    <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="😍" title="Add 😍">😍</button>
+                    <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="✨" title="Add ✨">✨</button>
+                  </div>
+                </div>
+
+                <div class="composer-tools">
+                  <div class="composer-image-field">
+                    <input type="file" id="post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                    <label for="post-image-file" class="composer-upload-btn">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                        <circle cx="8.5" cy="9.5" r="1.6"></circle>
+                        <path d="m21 15-5-5L5 20"></path>
+                      </svg>
+                      <span>Add photo</span>
+                    </label>
+                    <span id="composer-file-status" class="file-upload-status"></span>
+                  </div>
+
+                  <div class="composer-submit-row">
+                    <span id="char-counter">0 / 5000</span>
+                    <button type="submit" id="post-submit-btn" class="button button-dark">
+                      <span>Cook your potato</span>
+                      <span class="button-arrow" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <path d="M5 12h14"></path>
+                          <path d="m13 6 6 6-6 6"></path>
+                        </svg>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="composer-error" class="form-message form-message-error" role="alert" hidden></div>
+              </form>
+            </section>
+          </div>
+        </div>
 
         <!-- #13 Facebook-Style Priority Feed Header -->
         <div class="feed-section-heading">
@@ -491,71 +512,122 @@
 
         <!-- Subpanel A: Box-Only Stories (#13) -->
         <div id="box-panel-stories">
-          <section class="composer-card" aria-label="Cook a potato in this Box">
-            <div class="composer-header">
-              <div class="composer-user">
-                <div>
-                  <strong id="box-composer-heading">Cook inside this Box</strong>
-                  <span>Only members of this Box can view and react to these stories</span>
+          <div id="box-let-me-cook-bar" class="let-me-cook-bar">
+            <span class="avatar-presence-wrap">
+              <div id="box-cook-avatar" class="avatar">AB</div>
+              <span class="presence-dot is-online" title="Active now"></span>
+            </span>
+            <button type="button" id="box-let-me-cook-prompt" class="let-me-cook-prompt">
+              Share a story with this Box crew...
+            </button>
+            <button type="button" id="box-let-me-cook-btn" class="let-me-cook-btn">
+              <span>🥔 Let me cook</span>
+            </button>
+          </div>
+
+          <div id="box-composer-shell" class="composer-collapse-shell">
+            <div class="composer-collapse-inner">
+              <section class="composer-card" aria-label="Cook a potato in this Box">
+                <div class="composer-header">
+                  <div class="composer-user">
+                    <div>
+                      <strong id="box-composer-heading">Cook inside this Box</strong>
+                      <span>Only members of this Box can view and react to these stories</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:7px;">
+                    <span class="composer-target-badge" id="box-composer-badge">🔒 Private Box</span>
+                    <button type="button" id="collapse-box-composer-btn" class="composer-collapse-close" title="Hide composer" aria-label="Hide composer">✕</button>
+                  </div>
                 </div>
-              </div>
-              <span class="composer-target-badge" id="box-composer-badge">🔒 Private Box</span>
+
+                <form id="box-post-form" class="composer-form" novalidate>
+                  <textarea id="box-post-content" placeholder="Cook your potato for this Box crew... (**bold**, ```code```, # headings supported)" maxlength="5000" required></textarea>
+
+                  <div id="box-media-preview" class="media-preview-box" hidden>
+                    <img id="box-preview-img" alt="Selected photo preview">
+                    <button type="button" id="box-preview-remove" class="media-preview-remove">Remove photo</button>
+                  </div>
+
+                  <div class="composer-custom-emojis">
+                    <span class="custom-emoji-label">Custom reactions:</span>
+                    <input type="text" id="box-post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🔥" maxlength="32">
+                    <div class="custom-emoji-presets">
+                      <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🥔">🥔</button>
+                      <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🌶️">🌶️</button>
+                      <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="💀">💀</button>
+                      <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🔥">🔥</button>
+                    </div>
+                  </div>
+
+                  <div class="composer-tools">
+                    <div class="composer-image-field">
+                      <input type="file" id="box-post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                      <label for="box-post-image-file" class="composer-upload-btn">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                          <circle cx="8.5" cy="9.5" r="1.6"></circle>
+                          <path d="m21 15-5-5L5 20"></path>
+                        </svg>
+                        <span>Add photo</span>
+                      </label>
+                      <span id="box-file-status" class="file-upload-status"></span>
+                    </div>
+
+                    <div class="composer-submit-row">
+                      <button type="submit" id="box-post-submit-btn" class="button button-dark">
+                        <span>Cook in Box</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="box-composer-error" class="form-message form-message-error" role="alert" hidden></div>
+                </form>
+              </section>
             </div>
-
-            <form id="box-post-form" class="composer-form" novalidate>
-              <textarea id="box-post-content" placeholder="Cook your potato for this Box crew..." maxlength="5000" required></textarea>
-
-              <div id="box-media-preview" class="media-preview-box" hidden>
-                <img id="box-preview-img" alt="Selected photo preview">
-                <button type="button" id="box-preview-remove" class="media-preview-remove">Remove photo</button>
-              </div>
-
-              <div class="composer-custom-emojis">
-                <span class="custom-emoji-label">Custom reactions:</span>
-                <input type="text" id="box-post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🔥" maxlength="32">
-                <div class="custom-emoji-presets">
-                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🥔">🥔</button>
-                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🌶️">🌶️</button>
-                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="💀">💀</button>
-                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🔥">🔥</button>
-                </div>
-              </div>
-
-              <div class="composer-tools">
-                <div class="composer-image-field">
-                  <input type="file" id="box-post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
-                  <label for="box-post-image-file" class="composer-upload-btn">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
-                      <circle cx="8.5" cy="9.5" r="1.6"></circle>
-                      <path d="m21 15-5-5L5 20"></path>
-                    </svg>
-                    <span>Add photo</span>
-                  </label>
-                  <span id="box-file-status" class="file-upload-status"></span>
-                </div>
-
-                <div class="composer-submit-row">
-                  <button type="submit" id="box-post-submit-btn" class="button button-dark">
-                    <span>Cook in Box</span>
-                  </button>
-                </div>
-              </div>
-
-              <div id="box-composer-error" class="form-message form-message-error" role="alert" hidden></div>
-            </form>
-          </section>
+          </div>
 
           <div id="box-feed-list" class="feed-list"></div>
         </div>
 
-        <!-- Subpanel B: Realtime Group Chat (#16) -->
+        <!-- Subpanel B: Realtime Group Chat + Discord Markdown + Tenor GIFs & Stickers (#16) -->
         <div id="box-panel-chat" hidden>
           <div class="box-chat-shell">
             <div id="box-chat-messages" class="box-chat-messages" aria-live="polite"></div>
+
+            <!-- Discord-Style Tenor GIF & Sticker Picker -->
+            <div id="chat-gif-picker" class="gif-picker-drawer" hidden>
+              <div class="gif-picker-header">
+                <div class="gif-picker-tabs" role="tablist">
+                  <button type="button" class="gif-tab-btn active" data-gif-tab="gif">GIFs</button>
+                  <button type="button" class="gif-tab-btn" data-gif-tab="sticker">Stickers</button>
+                </div>
+                <span style="font-size:10.5px;font-weight:700;color:var(--text-faint);">Tenor Vibes</span>
+                <button type="button" id="close-gif-picker-btn" class="composer-collapse-close" aria-label="Close GIF picker">✕</button>
+              </div>
+
+              <div class="gif-picker-search-row">
+                <input type="search" id="gif-search-input" placeholder="Search Tenor GIFs &amp; vibes..." autocomplete="off">
+              </div>
+
+              <div class="gif-vibe-chips">
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="trending">🔥 Trending</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="funny reaction">😂 Funny</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="potato">🥔 Potato</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="vibing">😎 Vibe</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="cute cat">🐱 Cat</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="love">❤️ Love</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="bruh skull">💀 Bruh</button>
+                <button type="button" class="gif-vibe-chip" data-gif-vibe="excited hype">🎉 Hype</button>
+              </div>
+
+              <div id="gif-results-grid" class="gif-results-grid" aria-live="polite"></div>
+            </div>
+
             <form id="box-chat-form" class="box-chat-form" novalidate>
-              <input type="text" id="box-chat-input" placeholder="Message everyone in this Box..." maxlength="2000" autocomplete="off" required>
-              <button type="submit" class="button button-dark">Send</button>
+              <button type="button" id="toggle-gif-picker-btn" class="chat-gif-trigger-btn" title="Send Tenor GIF or Sticker">GIF</button>
+              <input type="text" id="box-chat-input" placeholder="Message (**bold**, `code`, links, or GIFs)..." maxlength="2000" autocomplete="off">
+              <button type="submit" class="button button-dark" style="min-height:38px;padding:0 15px;">Send</button>
             </form>
           </div>
         </div>
@@ -666,13 +738,25 @@
           <div id="settings-theme-grid" class="settings-theme-grid"></div>
         </div>
 
-        <!-- Privacy & Read Receipts -->
+        <!-- Home Layout & Messaging Privacy -->
         <div class="settings-card">
           <div class="settings-card-header">
-            <span class="eyebrow">MESSAGING PRIVACY</span>
-            <h2>Seen &amp; Read Receipts</h2>
-            <p>Control whether other chefs in Box Chat can see when you&rsquo;ve read their messages.</p>
+            <span class="eyebrow">FEED &amp; MESSAGING PREFERENCES</span>
+            <h2>Home Layout &amp; Read Receipts</h2>
+            <p>Customize how the Home composer opens and whether Box Chat members see your read receipts.</p>
           </div>
+
+          <div class="privacy-toggle-row" style="margin-bottom:10px;">
+            <div class="privacy-toggle-copy">
+              <strong>Compact &ldquo;Let me cook&rdquo; bar on Home (Default)</strong>
+              <span>Keep the full Cook box tucked behind &ldquo;Let me cook&rdquo; so posts appear right at the top of Home.</span>
+            </div>
+            <label class="ios-switch" aria-label="Toggle compact Let me cook bar on Home">
+              <input type="checkbox" id="settings-compact-cook-toggle" checked>
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+
           <div class="privacy-toggle-row">
             <div class="privacy-toggle-copy">
               <strong>Show Read Receipts (Seen status)</strong>
@@ -1109,6 +1193,7 @@
   <script src="js/utils/api.js"></script>
   <script src="js/utils/image_upload.js"></script>
   <script src="js/utils/calculate_time_difference.js"></script>
+  <script src="js/utils/markdown.js"></script>
   <script src="js/utils/auth.js"></script>
   <script src="js/feed.js"></script>
 </body>

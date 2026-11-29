@@ -83,6 +83,8 @@ function populateUserChrome(user) {
 
   renderAvatarElement(document.getElementById('topbar-avatar'), user.username, user.userImageUrl);
   renderAvatarElement(document.getElementById('composer-avatar'), user.username, user.userImageUrl);
+  renderAvatarElement(document.getElementById('let-me-cook-avatar'), user.username, user.userImageUrl);
+  renderAvatarElement(document.getElementById('box-cook-avatar'), user.username, user.userImageUrl);
   renderAvatarElement(document.getElementById('rail-avatar'), user.username, user.userImageUrl);
   renderAvatarElement(document.getElementById('mobile-nav-avatar'), user.username, user.userImageUrl);
   renderAvatarElement(document.getElementById('mobile-sheet-avatar'), user.username, user.userImageUrl);

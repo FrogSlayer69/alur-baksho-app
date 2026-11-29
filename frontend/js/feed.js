@@ -54,6 +54,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   let editPreviewObjectUrl = null;
   let profileEditPreviewUrl = null;
 
+  function readFeedPrefCookie(name) {
+    const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    if (match) return decodeURIComponent(match[1]);
+    try {
+      return localStorage.getItem(name);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeFeedPrefCookie(name, value) {
+    const encoded = encodeURIComponent(String(value));
+    document.cookie = `${name}=${encoded}; path=/; max-age=31536000; SameSite=Lax`;
+    try {
+      localStorage.setItem(name, String(value));
+    } catch (_) {}
+  }
+
+  // Compact "Let me cook" bar preference (1-year cookie; ON by default so Home shows posts first)
+  let compactCookEnabled = readFeedPrefCookie('ab_v2_compact_cook') !== '0';
+  let homeComposerExpanded = !compactCookEnabled;
+  let boxComposerExpanded = false;
+
+  // Tenor GIF & Sticker picker state inside Box Chat
+  let activeGifTab = 'gif'; // 'gif' | 'sticker'
+  let gifSearchAbort = null;
+  let gifDebounceTimer = null;
+  let hasLoadedInitialTenor = false;
+
+  function formatRichText(raw = '') {
+    return typeof window.renderDiscordMarkdown === 'function'
+      ? window.renderDiscordMarkdown(raw)
+      : escapeHtml(raw);
+  }
+
+  function isStandaloneMediaMessage(raw = '') {
+    const trimmed = String(raw || '').trim();
+    return (
+      /^\[(sticker|gif)\]\(https?:\/\/[^\s)]+\)$/i.test(trimmed) ||
+      /^https?:\/\/media1?\.tenor\.com\/[^\s]+\.(gif|webp)$/i.test(trimmed)
+    );
+  }
+
   // =========================================================================
   // DOM REFERENCES
   // =========================================================================
@@ -69,10 +112,83 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const ytChipsScroll = document.getElementById('yt-chips-scroll');
   const homeComposerCard = document.getElementById('home-composer-card');
+  const letMeCookBar = document.getElementById('let-me-cook-bar');
+  const homeComposerShell = document.getElementById('home-composer-shell');
+  const collapseHomeComposerBtn = document.getElementById('collapse-home-composer-btn');
+  const boxLetMeCookBar = document.getElementById('box-let-me-cook-bar');
+  const boxComposerShell = document.getElementById('box-composer-shell');
+  const settingsCompactCookToggle = document.getElementById('settings-compact-cook-toggle');
+  if (settingsCompactCookToggle) {
+    settingsCompactCookToggle.checked = compactCookEnabled;
+  }
+
+  const chatGifPicker = document.getElementById('chat-gif-picker');
+  const toggleGifPickerBtn = document.getElementById('toggle-gif-picker-btn');
+  const gifSearchInput = document.getElementById('gif-search-input');
+  const gifResultsGrid = document.getElementById('gif-results-grid');
+
   const homeFeedList = document.getElementById('home-feed-list');
   const feedModeEyebrow = document.getElementById('feed-mode-eyebrow');
   const feedModeHeading = document.getElementById('feed-mode-heading');
   const homeSortPills = document.getElementById('home-sort-pills');
+
+  function syncMobileChatBodyClass() {
+    document.body.classList.toggle(
+      'mobile-chat-active',
+      activeMainView === 'single-box' && activeBoxSubtab === 'chat'
+    );
+  }
+
+  function syncHomeComposerVisibility() {
+    if (homeFilterMode === 'saved') {
+      if (letMeCookBar) letMeCookBar.hidden = true;
+      if (homeComposerShell) {
+        homeComposerShell.classList.remove('is-open');
+        homeComposerShell.hidden = true;
+      }
+      return;
+    }
+
+    if (homeComposerCard) homeComposerCard.hidden = false;
+    if (homeComposerShell) homeComposerShell.hidden = false;
+    if (collapseHomeComposerBtn) collapseHomeComposerBtn.hidden = !compactCookEnabled;
+
+    if (!compactCookEnabled) {
+      if (letMeCookBar) letMeCookBar.hidden = true;
+      homeComposerShell?.classList.add('is-open');
+    } else if (homeComposerExpanded) {
+      if (letMeCookBar) letMeCookBar.hidden = true;
+      homeComposerShell?.classList.add('is-open');
+    } else {
+      if (letMeCookBar) letMeCookBar.hidden = false;
+      homeComposerShell?.classList.remove('is-open');
+    }
+  }
+
+  function setHomeComposerExpanded(open, focusInput = false) {
+    homeComposerExpanded = Boolean(open);
+    syncHomeComposerVisibility();
+    if (homeComposerExpanded && focusInput) {
+      const isPhone = window.matchMedia('(max-width: 820px)').matches;
+      setTimeout(
+        () => document.getElementById('post-content')?.focus(),
+        isPhone ? 15 : 180
+      );
+    }
+  }
+
+  function setBoxComposerExpanded(open, focusInput = false) {
+    boxComposerExpanded = Boolean(open);
+    if (boxLetMeCookBar) boxLetMeCookBar.hidden = boxComposerExpanded;
+    boxComposerShell?.classList.toggle('is-open', boxComposerExpanded);
+    if (boxComposerExpanded && focusInput) {
+      const isPhone = window.matchMedia('(max-width: 820px)').matches;
+      setTimeout(
+        () => document.getElementById('box-post-content')?.focus(),
+        isPhone ? 15 : 180
+      );
+    }
+  }
 
   // Toast helper
   let toastTimer = null;
@@ -368,26 +484,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (homeFilterMode === 'saved') {
         setActiveSidebarButton('saved');
         topbarTitle.textContent = 'SAVED POTATOES';
-        homeComposerCard.hidden = true;
         homeSortPills.hidden = true;
         feedModeEyebrow.textContent = 'BOOKMARKED';
         feedModeHeading.textContent = 'Your Saved Potatoes';
       } else if (homeFilterMode === 'mine') {
         setActiveSidebarButton('mine');
         topbarTitle.textContent = 'MY POTATOES';
-        homeComposerCard.hidden = false;
         homeSortPills.hidden = true;
         feedModeEyebrow.textContent = 'YOUR ARCHIVE';
         feedModeHeading.textContent = 'Potatoes You Cooked';
       } else {
         setActiveSidebarButton('home');
         topbarTitle.textContent = 'HOME KITCHEN';
-        homeComposerCard.hidden = false;
         homeSortPills.hidden = false;
         feedModeEyebrow.textContent = 'GLOBAL HOME';
         feedModeHeading.textContent =
           homeSortMode === 'algo' ? 'Box-Mates & Top Roasted Stories' : 'Latest Global Stories';
       }
+      syncHomeComposerVisibility();
       renderHomeChips();
       renderHomeFeed();
     } else if (targetView === 'boxes') {
@@ -408,11 +522,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (targetView === 'settings') {
       setActiveSidebarButton('settings');
       topbarTitle.textContent = 'SETTINGS & THEMES';
+      if (settingsCompactCookToggle) {
+        settingsCompactCookToggle.checked = compactCookEnabled;
+      }
       if (typeof window.renderSettingsThemeGrid === 'function') {
         window.renderSettingsThemeGrid();
       }
     }
 
+    syncMobileChatBodyClass();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -543,7 +661,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${isAnon ? '<span class="anon-tag">ANON</span>' : ''}
                   <span class="comment-time">${escapeHtml(calculateTimeDifference(c.created_at))}</span>
                 </div>
-                <p class="comment-text">${escapeHtml(c.content)}</p>
+                <div class="comment-text md-rich-body">${formatRichText(c.content)}</div>
               </div>
               <div class="comment-underbar">
                 <button type="button" class="comment-link-btn" data-reply-btn="${escapeHtml(post.id)}" data-root-comment="${escapeHtml(rootId)}" data-trigger-comment="${escapeHtml(c.id)}" data-reply-author="${escapeHtml(c.author_username)}">
@@ -678,7 +796,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
         </div>
 
-        <p class="post-copy">${escapeHtml(post.content)}</p>
+        <div class="post-copy md-rich-body">${formatRichText(post.content)}</div>
 
         ${
           post.image_url
@@ -933,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('single-box-members-tab-label').textContent = `Members (${memberCount})`;
     updateSingleBoxOnlineBadge();
     updateSingleBoxChatUnreadPill(boxId);
+    setBoxComposerExpanded(false, false);
 
     switchMainView('single-box');
     setSingleBoxSubtab(initialSubtab);
@@ -975,6 +1094,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('box-panel-stories').hidden = tab !== 'stories';
     document.getElementById('box-panel-chat').hidden = tab !== 'chat';
     document.getElementById('box-panel-members').hidden = tab !== 'members';
+
+    if (tab !== 'chat' && chatGifPicker) {
+      chatGifPicker.hidden = true;
+      toggleGifPickerBtn?.classList.remove('active');
+    }
+
+    syncMobileChatBodyClass();
 
     if (tab === 'stories') {
       renderSingleBoxStories();
@@ -1144,15 +1270,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             : `<div class="chat-receipt-row"><span class="chat-receipt-label">✓ Sent · Unseen</span></div>`;
         }
 
+        const mediaOnly = isStandaloneMediaMessage(msg.content);
+
         return `
           <div class="chat-msg ${isMine ? 'mine' : ''}">
             <div class="clickable-user" data-user-card="${escapeHtml(msg.user_id)}">
               ${renderAvatarMarkup(username, avatarUrl, 'comment-avatar', msg.user_id)}
             </div>
             <div class="chat-msg-col">
-              <div class="chat-bubble">
+              <div class="chat-bubble ${mediaOnly ? 'media-only-bubble' : ''}">
                 <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
-                <div>${escapeHtml(msg.content)}</div>
+                <div class="chat-bubble-body md-rich-body">${formatRichText(msg.content)}</div>
                 <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}</span>
               </div>
               ${receiptHtml}
@@ -1756,6 +1884,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('post-custom-emojis').value = '';
       if (charCounter) charCounter.textContent = '0 / 5000';
       clearHomeMedia();
+      if (compactCookEnabled) {
+        setHomeComposerExpanded(false, false);
+      }
 
       await loadAllPosts();
       renderHomeFeed();
@@ -1811,6 +1942,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       contentEl.value = '';
       customEl.value = '';
       clearBoxMedia();
+      setBoxComposerExpanded(false, false);
 
       await loadAllPosts();
       renderSingleBoxStories();
@@ -1823,15 +1955,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Send Realtime Box Chat Message (#16)
-  document.getElementById('box-chat-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!activeBoxId) return;
-    const input = document.getElementById('box-chat-input');
-    const text = input.value.trim();
-    if (!text) return;
+  // Send Realtime Box Chat Message + Discord-Style Tenor GIFs & Stickers (#16)
+  async function sendBoxChatMessageContent(rawText) {
+    if (!activeBoxId) return false;
+    const text = String(rawText || '').trim();
+    if (!text) return false;
 
-    input.value = '';
     const client = ensureSupabaseReady();
     const { data, error } = await client
       .from('v2_box_messages')
@@ -1845,8 +1974,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (error) {
       showToast(error.message || 'Could not send chat message.');
-      input.value = text;
-      return;
+      return false;
     }
 
     if (data && !boxChatMessages.some((m) => m.id === data.id)) {
@@ -1860,6 +1988,128 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       renderChatMessages();
     }
+    return true;
+  }
+
+  document.getElementById('box-chat-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeBoxId) return;
+    const input = document.getElementById('box-chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    const ok = await sendBoxChatMessageContent(text);
+    if (!ok) {
+      input.value = text;
+    }
+  });
+
+  async function fetchTenorMedia(queryText = '') {
+    if (!gifResultsGrid || !supabaseConfig?.url) return;
+
+    if (gifSearchAbort) {
+      gifSearchAbort.abort();
+    }
+    const controller = new AbortController();
+    gifSearchAbort = controller;
+
+    gifResultsGrid.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--text-faint);font-size:12px;font-weight:700;">Finding ${activeGifTab === 'sticker' ? 'stickers' : 'GIFs'}...</div>`;
+
+    try {
+      const endpoint = `${supabaseConfig.url}/functions/v1/tenor-v2?q=${encodeURIComponent(
+        queryText.trim()
+      )}&type=${encodeURIComponent(activeGifTab)}`;
+      const res = await fetch(endpoint, { signal: controller.signal });
+      if (!res.ok) throw new Error('Could not reach Tenor service.');
+      const payload = await res.json();
+      const items = Array.isArray(payload?.results) ? payload.results : [];
+
+      if (!items.length) {
+        gifResultsGrid.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--text-faint);font-size:12px;">No ${activeGifTab}s found — try another vibe!</div>`;
+        return;
+      }
+
+      const stickerCls = activeGifTab === 'sticker' ? 'is-sticker' : '';
+      gifResultsGrid.innerHTML = items
+        .map(
+          (item) => `
+            <button type="button" class="gif-item-btn ${stickerCls}" data-send-tenor-url="${escapeHtml(item.url)}" data-send-tenor-kind="${escapeHtml(activeGifTab)}" title="${escapeHtml(item.title || 'Send')}">
+              <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title || activeGifTab)}" loading="lazy">
+            </button>
+          `
+        )
+        .join('');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      gifResultsGrid.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--danger-text);font-size:12px;">Could not load Tenor media right now.</div>`;
+    }
+  }
+
+  function closeGifPicker() {
+    if (chatGifPicker) chatGifPicker.hidden = true;
+    toggleGifPickerBtn?.classList.remove('active');
+  }
+
+  toggleGifPickerBtn?.addEventListener('click', () => {
+    if (!chatGifPicker) return;
+    const opening = chatGifPicker.hidden;
+    chatGifPicker.hidden = !opening;
+    toggleGifPickerBtn.classList.toggle('active', opening);
+    if (opening) {
+      if (!hasLoadedInitialTenor || !gifResultsGrid?.children.length) {
+        hasLoadedInitialTenor = true;
+        fetchTenorMedia(gifSearchInput?.value || '');
+      }
+      if (!window.matchMedia('(max-width: 820px)').matches) {
+        setTimeout(() => gifSearchInput?.focus(), 40);
+      }
+    }
+  });
+
+  document.getElementById('close-gif-picker-btn')?.addEventListener('click', closeGifPicker);
+
+  document.querySelectorAll('[data-gif-tab]').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      activeGifTab = tabBtn.dataset.gifTab === 'sticker' ? 'sticker' : 'gif';
+      document.querySelectorAll('[data-gif-tab]').forEach((b) => {
+        b.classList.toggle('active', b === tabBtn);
+      });
+      if (gifSearchInput) {
+        gifSearchInput.placeholder =
+          activeGifTab === 'sticker'
+            ? 'Search Tenor Stickers & vibes...'
+            : 'Search Tenor GIFs & vibes...';
+      }
+      fetchTenorMedia(gifSearchInput?.value || '');
+    });
+  });
+
+  document.querySelectorAll('[data-gif-vibe]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const vibe = chip.dataset.gifVibe || '';
+      if (gifSearchInput) {
+        gifSearchInput.value = vibe === 'trending' ? '' : vibe;
+      }
+      fetchTenorMedia(vibe === 'trending' ? '' : vibe);
+    });
+  });
+
+  gifSearchInput?.addEventListener('input', () => {
+    clearTimeout(gifDebounceTimer);
+    gifDebounceTimer = setTimeout(() => {
+      fetchTenorMedia(gifSearchInput.value);
+    }, 240);
+  });
+
+  gifResultsGrid?.addEventListener('click', async (e) => {
+    const itemBtn = e.target.closest('[data-send-tenor-url]');
+    if (!itemBtn) return;
+    const mediaUrl = itemBtn.dataset.sendTenorUrl;
+    const kind = itemBtn.dataset.sendTenorKind === 'sticker' ? 'sticker' : 'gif';
+    if (!mediaUrl) return;
+    closeGifPicker();
+    await sendBoxChatMessageContent(`[${kind}](${mediaUrl})`);
   });
 
   // =========================================================================
@@ -2267,16 +2517,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // Compact "Let me cook" bar buttons + Settings preference toggle
+  document.getElementById('let-me-cook-prompt-btn')?.addEventListener('click', () => {
+    setHomeComposerExpanded(true, true);
+  });
+  document.getElementById('let-me-cook-btn')?.addEventListener('click', () => {
+    setHomeComposerExpanded(true, true);
+  });
+  collapseHomeComposerBtn?.addEventListener('click', () => {
+    setHomeComposerExpanded(false, false);
+  });
+
+  document.getElementById('box-let-me-cook-prompt')?.addEventListener('click', () => {
+    setBoxComposerExpanded(true, true);
+  });
+  document.getElementById('box-let-me-cook-btn')?.addEventListener('click', () => {
+    setBoxComposerExpanded(true, true);
+  });
+  document.getElementById('collapse-box-composer-btn')?.addEventListener('click', () => {
+    setBoxComposerExpanded(false, false);
+  });
+
+  settingsCompactCookToggle?.addEventListener('change', (e) => {
+    compactCookEnabled = Boolean(e.target.checked);
+    writeFeedPrefCookie('ab_v2_compact_cook', compactCookEnabled ? '1' : '0');
+    homeComposerExpanded = !compactCookEnabled;
+    syncHomeComposerVisibility();
+    showToast(
+      compactCookEnabled
+        ? 'Compact "Let me cook" bar enabled on Home.'
+        : 'Full Cook composer will stay open on Home.'
+    );
+  });
+
   // Cook CTA buttons (Desktop & Mobile #7)
   function triggerCookComposer() {
     if (activeMainView === 'single-box') {
       setSingleBoxSubtab('stories');
+      setBoxComposerExpanded(true, true);
       const boxTextarea = document.getElementById('box-post-content');
       boxTextarea?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => boxTextarea?.focus(), 200);
     } else {
       switchMainView('home', { filter: 'all' });
-      setTimeout(() => postContentInput?.focus(), 200);
+      setHomeComposerExpanded(true, true);
     }
   }
   document.getElementById('sidebar-cook-btn')?.addEventListener('click', triggerCookComposer);
