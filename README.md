@@ -12,7 +12,7 @@
 ## What's New in Alur Baksho V2
 
 1. **Cook Your Potato Composer & Direct Image Uploads** — Share stories with direct browser image optimization and upload to Supabase Storage (`alur-baksho-v2-media`).
-2. **Facebook-Style + Custom Post Reactions** — Every story keeps the classic default reactions (`👍 ❤️ 😂 😮 😢 🔥`) while letting authors attach custom reaction emojis (`🥔 🌶️ 💀 🫡 ✨`) when cooking a post.
+2. **Facebook-Style + Custom Post Reactions** — Every story keeps the classic default reactions (`👍 ❤️ 😂 😮 😢 🔥`) while letting authors attach custom reaction emojis (`🥔 🌶️ 💀 😍 ✨`) when cooking a post.
 3. **React, Comment, Share, & Save** — Full 4-button action bar on every post with deep-link sharing (`?post=<id>`) and personal Saved Potatoes bookmarking.
 4. **Nested Comments (Collapsed by Default)** — Reply to any comment; nested threads stay neatly tucked behind `"View X replies"` until expanded.
 5. **Hidden Anonymous Commenting** — A discreet `⋯` toggle inside the comment input unlocks anonymous commenting for sensitive notes, masked at the Postgres view layer (`public.v2_comments_feed`) so commenter identities are never exposed over the network.

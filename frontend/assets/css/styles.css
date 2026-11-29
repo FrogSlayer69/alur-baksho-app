@@ -462,7 +462,8 @@ svg {
 .palette-swatches {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  padding: 0 2px;
 }
 
 .swatch {
@@ -1117,6 +1118,8 @@ svg {
   color: var(--accent-strong);
   font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .composer-form textarea {
@@ -1198,7 +1201,8 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   margin: 10px 0 16px;
 }
 .feed-section-heading h2 {
@@ -1206,16 +1210,22 @@ svg {
   font: 800 20px/1.2 'Manrope', sans-serif;
   letter-spacing: -0.5px;
 }
-.feed-sort-pills { display: inline-flex; gap: 6px; }
+.feed-sort-pills { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .sort-pill {
-  height: 30px;
-  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border-default);
   border-radius: 999px;
   background: var(--bg-surface);
   color: var(--text-muted);
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .sort-pill.active {
   background: var(--accent-surface);

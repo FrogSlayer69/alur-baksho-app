@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeChatChannel = null;
   let notifChannel = null;
 
+  let allProfilesById = new Map();
   let allBoxesById = new Map();
   let allBoxMembers = []; // { box_id, user_id, role, joined_at, profile }
   let myBoxIds = new Set();
@@ -114,14 +115,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadSocialGraphAndNotifications() {
     const client = ensureSupabaseReady();
 
-    const [boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
+    const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
+      client.from('v2_profiles').select('id, username, avatar_url, rizz, created_at'),
       client.from('v2_boxes').select('id, name, description, accent_emoji, created_by, created_at').order('created_at', { ascending: false }),
-      client.from('v2_box_members').select('box_id, user_id, role, joined_at, v2_profiles(id, username, avatar_url, rizz, created_at)'),
+      client.from('v2_box_members').select('box_id, user_id, role, joined_at'),
       client.from('v2_recent_boxes').select('box_id, visited_at').eq('user_id', currentUser.id).order('visited_at', { ascending: false }).limit(12),
       client.from('v2_saved_posts').select('post_id').eq('user_id', currentUser.id),
       client.from('v2_notifications').select('id, recipient_id, actor_id, type, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
       client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
     ]);
+
+    allProfilesById = new Map();
+    (profilesRes.data || []).forEach((p) => allProfilesById.set(p.id, p));
 
     allBoxesById = new Map();
     (boxesRes.data || []).forEach((b) => allBoxesById.set(b.id, b));
@@ -131,7 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       user_id: m.user_id,
       role: m.role,
       joined_at: m.joined_at,
-      profile: Array.isArray(m.v2_profiles) ? m.v2_profiles[0] : m.v2_profiles
+      profile: allProfilesById.get(m.user_id) || null
     }));
 
     myBoxIds = new Set();
@@ -164,21 +169,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadAllPosts() {
     const client = ensureSupabaseReady();
 
-    const [postsRes, reactionsRes, commentsRes] = await Promise.all([
+    const [postsRes, reactionsRes, commentsRes, profilesRes] = await Promise.all([
       client
         .from('v2_posts')
-        .select('id, user_id, box_id, content, image_url, custom_emojis, created_at, updated_at, v2_profiles(id, username, avatar_url, rizz, created_at), v2_boxes(id, name, accent_emoji)')
+        .select('id, user_id, box_id, content, image_url, custom_emojis, created_at, updated_at')
         .order('created_at', { ascending: false })
         .limit(150),
       client.from('v2_post_reactions').select('post_id, user_id, emoji'),
       client
         .from('v2_comments_feed')
         .select('id, post_id, parent_comment_id, content, is_anonymous, created_at, public_user_id, author_username, author_avatar, is_mine')
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: true }),
+      client.from('v2_profiles').select('id, username, avatar_url, rizz, created_at')
     ]);
 
     if (postsRes.error) {
       throw new Error(postsRes.error.message || 'Unable to load potato stories.');
+    }
+
+    if (profilesRes.data) {
+      profilesRes.data.forEach((p) => allProfilesById.set(p.id, p));
     }
 
     const reactionsByPost = new Map();
@@ -194,8 +204,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     allPosts = (postsRes.data || []).map((row) => {
-      const author = Array.isArray(row.v2_profiles) ? row.v2_profiles[0] : row.v2_profiles;
-      const box = Array.isArray(row.v2_boxes) ? row.v2_boxes[0] : row.v2_boxes;
+      const author = allProfilesById.get(row.user_id) || null;
+      const box = row.box_id ? allBoxesById.get(row.box_id) : null;
       const postReactions = reactionsByPost.get(row.id) || [];
       const postComments = commentsByPost.get(row.id) || [];
 
@@ -958,7 +968,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const { data } = await client
       .from('v2_box_messages')
-      .select('id, box_id, user_id, content, created_at, v2_profiles(id, username, avatar_url)')
+      .select('id, box_id, user_id, content, created_at')
       .eq('box_id', boxId)
       .order('created_at', { ascending: true })
       .limit(120);
@@ -969,7 +979,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       user_id: row.user_id,
       content: row.content,
       created_at: row.created_at,
-      profile: Array.isArray(row.v2_profiles) ? row.v2_profiles[0] : row.v2_profiles
+      profile: allProfilesById.get(row.user_id) || null
     }));
 
     renderChatMessages();
