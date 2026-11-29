@@ -114,12 +114,72 @@ document.addEventListener('DOMContentLoaded', async () => {
   const homeComposerCard = document.getElementById('home-composer-card');
   const letMeCookBar = document.getElementById('let-me-cook-bar');
   const homeComposerShell = document.getElementById('home-composer-shell');
-  const collapseHomeComposerBtn = document.getElementById('collapse-home-composer-btn');
   const boxLetMeCookBar = document.getElementById('box-let-me-cook-bar');
   const boxComposerShell = document.getElementById('box-composer-shell');
+  const boxComposerCard = document.getElementById('box-composer-card');
   const settingsCompactCookToggle = document.getElementById('settings-compact-cook-toggle');
   if (settingsCompactCookToggle) {
     settingsCompactCookToggle.checked = compactCookEnabled;
+  }
+
+  const MAX_BOXES_PER_USER = 10;
+  const RECENT_CHEFS_KEY = `ab_v2_recent_chefs_${currentUser.id}`;
+  const lastActionAtByKey = new Map();
+  let recentChatSendTimes = [];
+
+  function getMyCreatedBoxesCount() {
+    let count = 0;
+    allBoxesById.forEach((box) => {
+      if (box.created_by === currentUser.id) count++;
+    });
+    return count;
+  }
+
+  function checkClientShieldCooldown(actionKey, cooldownMs, friendlyMsg) {
+    const now = Date.now();
+    const prev = lastActionAtByKey.get(actionKey) || 0;
+    if (now - prev < cooldownMs) {
+      const waitSec = Math.max(1, Math.ceil((cooldownMs - (now - prev)) / 1000));
+      return `${friendlyMsg} (${waitSec}s)`;
+    }
+    return null;
+  }
+
+  function markClientShieldAction(actionKey) {
+    lastActionAtByKey.set(actionKey, Date.now());
+  }
+
+  function getRecentChefIds() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(RECENT_CHEFS_KEY);
+    } catch (_) {}
+    if (!raw) {
+      raw = readFeedPrefCookie(RECENT_CHEFS_KEY);
+    }
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((id) => String(id || '').trim())
+        .filter((id) => id && id !== currentUser.id)
+        .slice(0, 12);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordRecentChefId(targetUserId) {
+    const uid = String(targetUserId || '').trim();
+    if (!uid || uid === currentUser.id) return;
+    const existing = getRecentChefIds().filter((id) => id !== uid);
+    const updated = [uid, ...existing].slice(0, 12);
+    const serialized = JSON.stringify(updated);
+    try {
+      localStorage.setItem(RECENT_CHEFS_KEY, serialized);
+    } catch (_) {}
+    writeFeedPrefCookie(RECENT_CHEFS_KEY, serialized);
   }
 
   const chatGifPicker = document.getElementById('chat-gif-picker');
@@ -151,7 +211,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (homeComposerCard) homeComposerCard.hidden = false;
     if (homeComposerShell) homeComposerShell.hidden = false;
-    if (collapseHomeComposerBtn) collapseHomeComposerBtn.hidden = !compactCookEnabled;
 
     if (!compactCookEnabled) {
       if (letMeCookBar) letMeCookBar.hidden = true;
@@ -1453,6 +1512,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     allProfilesById.set(profile.id, profile);
+    if (profile.id !== currentUser.id) {
+      recordRecentChefId(profile.id);
+    }
 
     renderAvatarElement(document.getElementById('profile-modal-avatar'), profile.username, profile.avatar_url);
     document.getElementById('profile-modal-name').textContent = profile.username;
@@ -1860,6 +1922,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const postCooldownErr = checkClientShieldCooldown(
+      'cook-post',
+      8000,
+      'Baksho Shield: Slow down! Wait before cooking another potato'
+    );
+    if (postCooldownErr) {
+      errEl.textContent = postCooldownErr;
+      errEl.hidden = false;
+      return;
+    }
+
     submitBtn.disabled = true;
     if (submitText) submitText.textContent = file ? 'Uploading...' : 'Cooking...';
 
@@ -1879,6 +1952,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       if (error) throw new Error(error.message);
+      markClientShieldAction('cook-post');
 
       postContentInput.value = '';
       document.getElementById('post-custom-emojis').value = '';
@@ -1921,6 +1995,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const boxPostCooldownErr = checkClientShieldCooldown(
+      'cook-post',
+      8000,
+      'Baksho Shield: Slow down! Wait before cooking another potato'
+    );
+    if (boxPostCooldownErr) {
+      errEl.textContent = boxPostCooldownErr;
+      errEl.hidden = false;
+      return;
+    }
+
     submitBtn.disabled = true;
     try {
       const client = ensureSupabaseReady();
@@ -1938,6 +2023,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       if (error) throw new Error(error.message);
+      markClientShieldAction('cook-post');
 
       contentEl.value = '';
       customEl.value = '';
@@ -1961,6 +2047,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const text = String(rawText || '').trim();
     if (!text) return false;
 
+    const now = Date.now();
+    recentChatSendTimes = recentChatSendTimes.filter((ts) => now - ts < 8000);
+    if (recentChatSendTimes.length >= 6) {
+      showToast('Baksho Shield: Chat flood protection — slow down a bit!');
+      return false;
+    }
+
     const client = ensureSupabaseReady();
     const { data, error } = await client
       .from('v2_box_messages')
@@ -1976,6 +2069,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast(error.message || 'Could not send chat message.');
       return false;
     }
+
+    recentChatSendTimes.push(Date.now());
 
     if (data && !boxChatMessages.some((m) => m.id === data.id)) {
       boxChatMessages.push({
@@ -2129,10 +2224,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Create Box Modal (#5)
+  // Create Box Modal (#5 — Max 10 Created Boxes per Chef + Baksho Shield)
   const createBoxDialog = document.getElementById('create-box-dialog');
   function openCreateBoxModal() {
-    document.getElementById('create-box-error').hidden = true;
+    const createdCount = getMyCreatedBoxesCount();
+    const badgeEl = document.getElementById('create-box-limit-badge');
+    const errEl = document.getElementById('create-box-error');
+    const submitBtn = document.getElementById('create-box-submit-btn');
+
+    if (badgeEl) {
+      badgeEl.textContent = `NEW CREW BAKSHO · ${createdCount} / ${MAX_BOXES_PER_USER} CREATED`;
+    }
+
+    if (createdCount >= MAX_BOXES_PER_USER) {
+      if (errEl) {
+        errEl.textContent = `Box limit reached: Each chef can create up to ${MAX_BOXES_PER_USER} Boxes maximum (${MAX_BOXES_PER_USER}/${MAX_BOXES_PER_USER}).`;
+        errEl.hidden = false;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+    } else {
+      if (errEl) errEl.hidden = true;
+      if (submitBtn) submitBtn.disabled = false;
+    }
+
     createBoxDialog?.showModal();
   }
 
@@ -2147,8 +2261,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     const submitBtn = document.getElementById('create-box-submit-btn');
     errEl.hidden = true;
 
+    const createdCount = getMyCreatedBoxesCount();
+    if (createdCount >= MAX_BOXES_PER_USER) {
+      errEl.textContent = `Box limit reached: Each chef can create at most ${MAX_BOXES_PER_USER} Boxes (${MAX_BOXES_PER_USER}/${MAX_BOXES_PER_USER}).`;
+      errEl.hidden = false;
+      return;
+    }
+
     if (name.length < 2) {
       errEl.textContent = 'Box name must be at least 2 characters.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const boxCooldownErr = checkClientShieldCooldown(
+      'create-box',
+      10000,
+      'Baksho Shield: Please wait before creating another Box'
+    );
+    if (boxCooldownErr) {
+      errEl.textContent = boxCooldownErr;
       errEl.hidden = false;
       return;
     }
@@ -2168,6 +2300,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         .single();
 
       if (boxErr) throw new Error(boxErr.message);
+      markClientShieldAction('create-box');
 
       // Creator becomes the single initial Admin (#16)
       const { error: memErr } = await client.from('v2_box_members').insert({
@@ -2307,34 +2440,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   let searchDebounce = null;
-  async function runUserSearch(queryText, resultsContainer, getBoxIdFn) {
-    const client = ensureSupabaseReady();
-    const q = String(queryText || '').trim();
 
-    let req = client
-      .from('v2_profiles')
-      .select('id, username, avatar_url, rizz, last_seen_at')
-      .neq('id', currentUser.id)
-      .order('username', { ascending: true })
-      .limit(15);
-
-    if (q) {
-      req = req.ilike('username', `%${q}%`);
-    }
-
-    const { data, error } = await req;
-    if (error) {
-      resultsContainer.innerHTML = `<p style="color:var(--danger-text);font-size:12.5px;">${escapeHtml(error.message)}</p>`;
-      return;
-    }
-
-    if (!data?.length) {
-      resultsContainer.innerHTML = `<p style="color:var(--text-faint);font-size:12.5px;margin:6px 0;">No chefs found matching "${escapeHtml(q)}".</p>`;
-      return;
-    }
-
-    const targetBoxId = getBoxIdFn();
-    resultsContainer.innerHTML = data
+  function renderUserSearchRows(usersList, resultsContainer, targetBoxId) {
+    resultsContainer.innerHTML = usersList
       .map((u) => {
         allProfilesById.set(u.id, { ...(allProfilesById.get(u.id) || {}), ...u });
         const inTargetBox = targetBoxId && allBoxMembers.some((m) => m.box_id === targetBoxId && m.user_id === u.id);
@@ -2364,6 +2472,64 @@ document.addEventListener('DOMContentLoaded', async () => {
       .join('');
   }
 
+  async function runUserSearch(queryText, resultsContainer, getBoxIdFn) {
+    const client = ensureSupabaseReady();
+    const q = String(queryText || '').trim();
+    const targetBoxId = getBoxIdFn();
+
+    // When search input is empty, do NOT dump all users — show ONLY previously searched & viewed chefs!
+    if (!q) {
+      const recentIds = getRecentChefIds();
+      if (!recentIds.length) {
+        resultsContainer.innerHTML = `<p style="color:var(--text-faint);font-size:12.5px;margin:6px 0;">Type a username above to find chefs — profiles you view or invite will stay here.</p>`;
+        return;
+      }
+
+      const missingIds = recentIds.filter((id) => !allProfilesById.has(id));
+      if (missingIds.length) {
+        const { data: fetched } = await client
+          .from('v2_profiles')
+          .select('id, username, avatar_url, rizz, last_seen_at')
+          .in('id', missingIds);
+        (fetched || []).forEach((u) => {
+          allProfilesById.set(u.id, { ...(allProfilesById.get(u.id) || {}), ...u });
+        });
+      }
+
+      const orderedRecent = recentIds
+        .map((id) => allProfilesById.get(id))
+        .filter((u) => u && u.id !== currentUser.id);
+
+      if (!orderedRecent.length) {
+        resultsContainer.innerHTML = `<p style="color:var(--text-faint);font-size:12.5px;margin:6px 0;">Type a username above to find chefs — profiles you view or invite will stay here.</p>`;
+        return;
+      }
+
+      renderUserSearchRows(orderedRecent, resultsContainer, targetBoxId);
+      return;
+    }
+
+    const { data, error } = await client
+      .from('v2_profiles')
+      .select('id, username, avatar_url, rizz, last_seen_at')
+      .neq('id', currentUser.id)
+      .ilike('username', `%${q}%`)
+      .order('username', { ascending: true })
+      .limit(15);
+
+    if (error) {
+      resultsContainer.innerHTML = `<p style="color:var(--danger-text);font-size:12.5px;">${escapeHtml(error.message)}</p>`;
+      return;
+    }
+
+    if (!data?.length) {
+      resultsContainer.innerHTML = `<p style="color:var(--text-faint);font-size:12.5px;margin:6px 0;">No chefs found matching "${escapeHtml(q)}".</p>`;
+      return;
+    }
+
+    renderUserSearchRows(data, resultsContainer, targetBoxId);
+  }
+
   globalSearchInput?.addEventListener('input', () => {
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => {
@@ -2377,11 +2543,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const boxMemberSearchInput = document.getElementById('box-member-search-input');
   const boxMemberSearchResults = document.getElementById('box-member-search-results');
+  boxMemberSearchInput?.addEventListener('focus', () => {
+    if (!boxMemberSearchInput.value.trim() && getRecentChefIds().length > 0) {
+      runUserSearch('', boxMemberSearchResults, () => activeBoxId);
+    }
+  });
   boxMemberSearchInput?.addEventListener('input', () => {
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => {
       if (!boxMemberSearchInput.value.trim()) {
-        boxMemberSearchResults.innerHTML = '';
+        if (getRecentChefIds().length > 0) {
+          runUserSearch('', boxMemberSearchResults, () => activeBoxId);
+        } else {
+          boxMemberSearchResults.innerHTML = '';
+        }
         return;
       }
       runUserSearch(boxMemberSearchInput.value, boxMemberSearchResults, () => activeBoxId);
@@ -2517,15 +2692,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Compact "Let me cook" bar buttons + Settings preference toggle
+  // Compact "Let me cook" bar buttons + auto-collapse on outside click / Escape when empty + Settings toggle
   document.getElementById('let-me-cook-prompt-btn')?.addEventListener('click', () => {
     setHomeComposerExpanded(true, true);
   });
   document.getElementById('let-me-cook-btn')?.addEventListener('click', () => {
     setHomeComposerExpanded(true, true);
-  });
-  collapseHomeComposerBtn?.addEventListener('click', () => {
-    setHomeComposerExpanded(false, false);
   });
 
   document.getElementById('box-let-me-cook-prompt')?.addEventListener('click', () => {
@@ -2534,8 +2706,51 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('box-let-me-cook-btn')?.addEventListener('click', () => {
     setBoxComposerExpanded(true, true);
   });
-  document.getElementById('collapse-box-composer-btn')?.addEventListener('click', () => {
-    setBoxComposerExpanded(false, false);
+
+  function isHomeComposerEmpty() {
+    const hasText = Boolean(postContentInput?.value.trim());
+    const hasEmojis = Boolean(document.getElementById('post-custom-emojis')?.value.trim());
+    const hasFile = Boolean(document.getElementById('post-image-file')?.files?.length);
+    return !hasText && !hasEmojis && !hasFile;
+  }
+
+  function isBoxComposerEmpty() {
+    const hasText = Boolean(document.getElementById('box-post-content')?.value.trim());
+    const hasEmojis = Boolean(document.getElementById('box-post-custom-emojis')?.value.trim());
+    const hasFile = Boolean(document.getElementById('box-post-image-file')?.files?.length);
+    return !hasText && !hasEmojis && !hasFile;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (
+      compactCookEnabled &&
+      homeComposerExpanded &&
+      activeMainView === 'home' &&
+      isHomeComposerEmpty() &&
+      !e.target.closest('#home-composer-card, #let-me-cook-bar, #sidebar-cook-btn, #mobile-cook-btn')
+    ) {
+      setHomeComposerExpanded(false, false);
+    }
+
+    if (
+      boxComposerExpanded &&
+      activeMainView === 'single-box' &&
+      activeBoxSubtab === 'stories' &&
+      isBoxComposerEmpty() &&
+      !e.target.closest('#box-composer-card, #box-let-me-cook-bar, #sidebar-cook-btn, #mobile-cook-btn')
+    ) {
+      setBoxComposerExpanded(false, false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (compactCookEnabled && homeComposerExpanded && activeMainView === 'home' && isHomeComposerEmpty()) {
+      setHomeComposerExpanded(false, false);
+    }
+    if (boxComposerExpanded && activeMainView === 'single-box' && isBoxComposerEmpty()) {
+      setBoxComposerExpanded(false, false);
+    }
   });
 
   settingsCompactCookToggle?.addEventListener('change', (e) => {
@@ -2775,6 +2990,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Direct invite button from search results
     const directInvBtn = e.target.closest('[data-direct-invite]');
     if (directInvBtn) {
+      recordRecentChefId(directInvBtn.dataset.directInvite);
       await sendBoxInvite(
         directInvBtn.dataset.directInvite,
         directInvBtn.dataset.inviteUsername || 'Chef',
@@ -3003,6 +3219,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isAnonymous = Boolean(anonBox?.checked);
     if (!content) return;
 
+    const commentCooldownErr = checkClientShieldCooldown(
+      'post-comment',
+      3000,
+      'Baksho Shield: Slow down! Wait before commenting again'
+    );
+    if (commentCooldownErr) {
+      showToast(commentCooldownErr);
+      return;
+    }
+
     submitBtn.disabled = true;
     try {
       const client = ensureSupabaseReady();
@@ -3015,6 +3241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       if (error) throw new Error(error.message);
+      markClientShieldAction('post-comment');
 
       // Expand parent thread automatically so user sees their nested reply
       if (parentCommentId) {

@@ -17,6 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const successBox = document.getElementById('register-success');
   const submitButton = document.getElementById('register-submit');
   const submitLabel = submitButton?.querySelector('span');
+  const honeypotInput = document.getElementById('register-website-hp');
+  const formOpenedAt = Date.now();
 
   let previewUrl = null;
 
@@ -106,7 +108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const client = ensureSupabaseReady();
       const fnName = supabaseConfig?.registerFunction || 'register-v2';
 
-      // Call register-v2 Edge Function for instant email-confirmed signup
+      // Call register-v2 Edge Function for instant email-confirmed signup + Baksho Shield protection
       const endpoint = `${supabaseConfig.url}/functions/v1/${fnName}`;
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -114,7 +116,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           'Content-Type': 'application/json',
           apikey: supabaseConfig.key
         },
-        body: JSON.stringify({ username, email, password, rizz })
+        body: JSON.stringify({
+          username,
+          email,
+          password,
+          rizz,
+          website_url: honeypotInput?.value || '',
+          form_elapsed_ms: Math.max(0, Date.now() - formOpenedAt)
+        })
       });
 
       const payload = await res.json().catch(() => ({}));

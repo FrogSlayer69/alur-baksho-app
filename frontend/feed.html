@@ -328,18 +328,15 @@
                   </span>
                   <div>
                     <strong id="composer-username">Chef</strong>
-                    <span>Supports **bold**, ***bold-italic***, `code`, ```js, # headings &amp; links</span>
+                    <span>Cook a global story for the Home kitchen</span>
                   </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:7px;">
-                  <span class="composer-target-badge">🌍 Global Home</span>
-                  <button type="button" id="collapse-home-composer-btn" class="composer-collapse-close" title="Hide composer" aria-label="Hide composer">✕</button>
-                </div>
+                <span class="composer-target-badge">🌍 Global Home</span>
               </div>
 
               <form id="create-post-form" class="composer-form" novalidate>
                 <label class="visually-hidden" for="post-content">Cook your potato</label>
-                <textarea id="post-content" placeholder="Cook your potato... Use **bold**, ```js code```, # headings, - lists, or ||spoilers||!" maxlength="5000" required></textarea>
+                <textarea id="post-content" placeholder="Cook your potato... What's sizzling on your mind today?" maxlength="5000" required></textarea>
 
                 <div id="composer-media-preview" class="media-preview-box" hidden>
                   <img id="composer-preview-img" alt="Selected photo preview">
@@ -527,7 +524,7 @@
 
           <div id="box-composer-shell" class="composer-collapse-shell">
             <div class="composer-collapse-inner">
-              <section class="composer-card" aria-label="Cook a potato in this Box">
+              <section class="composer-card" id="box-composer-card" aria-label="Cook a potato in this Box">
                 <div class="composer-header">
                   <div class="composer-user">
                     <div>
@@ -535,14 +532,11 @@
                       <span>Only members of this Box can view and react to these stories</span>
                     </div>
                   </div>
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <span class="composer-target-badge" id="box-composer-badge">🔒 Private Box</span>
-                    <button type="button" id="collapse-box-composer-btn" class="composer-collapse-close" title="Hide composer" aria-label="Hide composer">✕</button>
-                  </div>
+                  <span class="composer-target-badge" id="box-composer-badge">🔒 Private Box</span>
                 </div>
 
                 <form id="box-post-form" class="composer-form" novalidate>
-                  <textarea id="box-post-content" placeholder="Cook your potato for this Box crew... (**bold**, ```code```, # headings supported)" maxlength="5000" required></textarea>
+                  <textarea id="box-post-content" placeholder="Cook your potato for this Box crew..." maxlength="5000" required></textarea>
 
                   <div id="box-media-preview" class="media-preview-box" hidden>
                     <img id="box-preview-img" alt="Selected photo preview">
@@ -1031,7 +1025,7 @@
   <dialog id="create-box-dialog" class="app-dialog" aria-labelledby="create-box-title">
     <div class="dialog-heading">
       <div>
-        <span class="eyebrow">NEW CREW BAKSHO</span>
+        <span class="eyebrow" id="create-box-limit-badge">NEW CREW BAKSHO · MAX 10</span>
         <h2 id="create-box-title">Create a Box</h2>
       </div>
       <button type="button" class="dialog-close" data-close-dialog="create-box-dialog" aria-label="Close">

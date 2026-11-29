@@ -7,6 +7,30 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const BOT_UA_PATTERN = /(python-requests|python-urllib|go-http-client|scrapy|phantomjs|sqlmap|nikto|masscan|zgrab)/i;
+
+function extractClientIp(req: Request): string {
+  const candidates = [
+    req.headers.get("x-nf-client-connection-ip"),
+    req.headers.get("cf-connecting-ip"),
+    req.headers.get("x-real-ip"),
+    req.headers.get("x-forwarded-for")?.split(",")[0],
+  ];
+  for (const raw of candidates) {
+    const trimmed = (raw ?? "").trim();
+    if (trimmed) return trimmed;
+  }
+  return "unknown-ip";
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -19,7 +43,36 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const userAgent = (req.headers.get("user-agent") ?? "").trim();
+    if (!userAgent || userAgent.length < 8 || BOT_UA_PATTERN.test(userAgent)) {
+      return new Response(
+        JSON.stringify({
+          message: "Baksho Shield: Automated bot client detected. Please register from a standard web browser.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const body = await req.json();
+    const honeypot = String(body?.website_url ?? "").trim();
+    if (honeypot.length > 0) {
+      return new Response(
+        JSON.stringify({
+          message: "Baksho Shield: Automated spam submission blocked.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (typeof body?.form_elapsed_ms === "number" && body.form_elapsed_ms < 1200) {
+      return new Response(
+        JSON.stringify({
+          message: "Baksho Shield: Form submitted unnaturally fast. Please take a moment and try again.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const username = String(body?.username ?? "").trim();
     const email = String(body?.email ?? "").trim().toLowerCase();
     const password = String(body?.password ?? "");
@@ -44,11 +97,39 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const supabaseAdmin = createClient(supabaseUrl, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    // Hash client IP + server secret salt so same-network floods are rate-limited without storing raw IPs
+    const clientIp = extractClientIp(req);
+    const salt = serviceKey.slice(-16) || "alur-baksho-v2-shield";
+    const ipHash = await sha256Hex(`${salt}:ip:${clientIp}`);
+    const uaHash = await sha256Hex(`${salt}:ua:${userAgent}`);
+
+    // Pre-check network rate limit BEFORE creating Auth user
+    const { data: shieldCheck, error: shieldErr } = await supabaseAdmin.rpc(
+      "v2_record_network_signup",
+      {
+        p_ip_hash: ipHash,
+        p_ua_hash: uaHash,
+        p_user_id: null,
+        p_commit: false,
+      }
     );
+
+    if (!shieldErr && shieldCheck && shieldCheck.allowed === false) {
+      return new Response(
+        JSON.stringify({
+          message:
+            shieldCheck.reason ||
+            "Baksho Shield: Too many accounts created from this network in a short time. Please wait before trying again.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser({
       email,
@@ -75,6 +156,14 @@ Deno.serve(async (req: Request) => {
         }
       );
     }
+
+    // Record successful signup against this network's rate-limit window
+    await supabaseAdmin.rpc("v2_record_network_signup", {
+      p_ip_hash: ipHash,
+      p_ua_hash: uaHash,
+      p_user_id: data.user.id,
+      p_commit: true,
+    });
 
     return new Response(
       JSON.stringify({ user: { id: data.user.id, email: data.user.email } }),

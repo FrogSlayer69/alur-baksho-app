@@ -1750,6 +1750,10 @@ svg {
   overflow: hidden;
   min-height: 0;
 }
+.composer-collapse-shell.is-open > .composer-collapse-inner {
+  padding: 4px;
+  margin: -4px;
+}
 .composer-collapse-shell.is-open {
   grid-template-rows: 1fr;
   opacity: 1;

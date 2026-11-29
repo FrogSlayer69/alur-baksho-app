@@ -248,6 +248,12 @@
           <div id="register-error" class="form-message form-message-error" role="alert" hidden></div>
           <div id="register-success" class="form-message form-message-success" role="status" hidden></div>
 
+          <!-- Anti-bot honeypot field (hidden from real chefs) -->
+          <div class="visually-hidden" aria-hidden="true">
+            <label for="register-website-hp">Leave this field empty</label>
+            <input type="text" id="register-website-hp" name="website_url" tabindex="-1" autocomplete="off">
+          </div>
+
           <button type="submit" id="register-submit" class="button button-primary button-wide">
             <span>Enter Alur Baksho</span>
             <span class="button-arrow" aria-hidden="true">
