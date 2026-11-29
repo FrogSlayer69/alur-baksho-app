@@ -22,7 +22,7 @@
 9. **Username Search, Box Invites, & Single Admin Crown** — Search usernames to invite friends into a Box; each Box has a single Admin who can transfer the Admin role (`v2_assign_box_admin` RPC).
 10. **Blurred Floating Chef Card ("Rizz" & Mutuals)** — Tap any user's avatar or name on posts, comments, chat, or members to open a Discord-style blurred modal showing their **Rizz** bio, **Invite to Box** action, and **Mutual Friends & Boxes** (displaying up to 3 pills + `+N more mutual`), while keeping email addresses 100% private.
 11. **Mobile-First 5-Tab Bottom Bar** — Dedicated mobile navigation (`Home`, `Box`, `Cook`, `Notifications`, and `Profile` with your avatar opening Profile/Rizz editing, Saved Potatoes, My Potatoes, Theme switcher, and Sign out).
-12. **Signature Potato-in-Box Loader & Cookie Themes** — Instant cached `#ff0000` Box + `#DD9220` dotted Potato flash/glaze loader on first load and refresh, paired with 1-year cookie-persisted Dark Mode and 5 color palettes (`Roasted Potato & Crimson` default).
+12. **Signature Potato-in-Box Loader & 12 Dual-Color Theme Combinations** — Instant cached `#ff0000` Box + `#DD9220` dotted Potato flash/glaze loader on first load and refresh (floating without a background card box on mobile screens), paired with 1-year cookie-persisted Dark Mode and a **Settings & Themes Studio** featuring 12 curated dual-color palettes (including the default `Potato & Crimson` and the classic V1 `Matcha Sage & Slate` green theme).
 
 ---
 

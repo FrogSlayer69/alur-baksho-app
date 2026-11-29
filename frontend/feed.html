@@ -14,7 +14,8 @@
       }
       var dark = readCookie('ab_v2_dark') === '1' ? '1' : '0';
       var palette = readCookie('ab_v2_palette') || 'potato';
-      if (['potato', 'crimson', 'golden', 'ocean', 'violet'].indexOf(palette) === -1) palette = 'potato';
+      var valid = ['potato','matcha','crimson','golden','emerald-gold','terracotta-sage','ocean','violet','chai-caramel','indigo-amber','rose-emerald','cyber-mint'];
+      if (valid.indexOf(palette) === -1) palette = 'potato';
       document.documentElement.dataset.dark = dark;
       document.documentElement.dataset.palette = palette;
 
@@ -38,6 +39,7 @@
     .potato-loader-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(16,12,10,.58);backdrop-filter:blur(7px);transition:opacity .28s ease,visibility .28s ease}
     .potato-loader-overlay.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
     .potato-loader-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 30px 20px;border-radius:24px;border:1px solid rgba(255,255,255,.16);background:rgba(24,18,16,.82);box-shadow:0 24px 60px rgba(0,0,0,.42)}
+    @media (max-width:820px){.potato-loader-card{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;overflow:visible!important}}
     .potato-loader-art{width:96px;height:84px;animation:baksho-color-flash 1.35s ease-in-out infinite}
     @keyframes baksho-color-flash{0%,100%{filter:grayscale(1) contrast(1.08) brightness(.92);opacity:.62;transform:scale(.97)}50%{filter:grayscale(0) saturate(1.18) drop-shadow(0 8px 20px rgba(255,0,0,.35));opacity:1;transform:scale(1.03)}}
   </style>
@@ -82,6 +84,7 @@
   <!-- Hidden Theme State Controls -->
   <input class="theme-state" type="checkbox" id="theme-dark" data-theme-dark-toggle aria-label="Toggle dark mode">
   <input class="theme-state" type="radio" name="theme-palette" id="palette-potato" value="potato" data-theme-palette="potato" checked>
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-matcha" value="matcha" data-theme-palette="matcha">
   <input class="theme-state" type="radio" name="theme-palette" id="palette-crimson" value="crimson" data-theme-palette="crimson">
   <input class="theme-state" type="radio" name="theme-palette" id="palette-golden" value="golden" data-theme-palette="golden">
   <input class="theme-state" type="radio" name="theme-palette" id="palette-ocean" value="ocean" data-theme-palette="ocean">
@@ -177,6 +180,16 @@
           <span>My Potatoes</span>
         </button>
 
+        <button type="button" class="side-nav-item desktop-only-nav" data-nav="settings">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+            </svg>
+          </span>
+          <span>Settings</span>
+        </button>
+
         <!-- #6 Phone-only Profile Tab (Shows User's Profile Image -> Opens Profile/Saved/MyPosts/Theme/Logout Sheet) -->
         <button type="button" class="side-nav-item mobile-only-nav" id="mobile-profile-btn">
           <span class="nav-profile-avatar" id="mobile-nav-avatar">AB</span>
@@ -252,10 +265,12 @@
             <span class="theme-dock-sep" aria-hidden="true"></span>
             <div class="palette-swatches" aria-label="Accent color">
               <label class="swatch swatch-potato" for="palette-potato" title="Potato &amp; Crimson (Default)"></label>
-              <label class="swatch swatch-crimson" for="palette-crimson" title="Chili Red"></label>
-              <label class="swatch swatch-golden" for="palette-golden" title="Roasted Gold"></label>
-              <label class="swatch swatch-ocean" for="palette-ocean" title="Ocean Blue"></label>
-              <label class="swatch swatch-violet" for="palette-violet" title="Twilight Violet"></label>
+              <label class="swatch swatch-matcha" for="palette-matcha" title="Classic Green (Matcha &amp; Slate)"></label>
+              <label class="swatch swatch-crimson" for="palette-crimson" title="Bhuna Chili &amp; Saffron"></label>
+              <label class="swatch swatch-golden" for="palette-golden" title="Honey Alu &amp; Cinnamon"></label>
+              <label class="swatch swatch-ocean" for="palette-ocean" title="Bay Wave &amp; Coral"></label>
+              <label class="swatch swatch-violet" for="palette-violet" title="Twilight Plum &amp; Sakura"></label>
+              <button type="button" id="topbar-more-themes-btn" class="theme-dock-more-btn" title="Open Settings &amp; all 12 Theme Combinations" aria-label="More theme combinations">+</button>
             </div>
           </div>
 
@@ -577,6 +592,79 @@
 
         <div id="notifications-list" class="notif-list"></div>
       </section>
+
+      <!-- ================================================================
+           VIEW 5: SETTINGS & 12 DUAL-COLOR THEME COMBINATIONS STUDIO
+           ================================================================ -->
+      <section id="view-settings" class="view-container" hidden>
+        <div class="section-hero-bar">
+          <div>
+            <span class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot-accent"></span>
+              APPEARANCE &amp; PREFERENCES
+            </span>
+            <h1>Settings &amp; Themes</h1>
+          </div>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="eyebrow">DISPLAY MODE</span>
+            <h2>Light or Dark Kitchen</h2>
+            <p>Saved in a 1-year cookie so your mode never resets when refreshing.</p>
+          </div>
+          <div class="mode-cards-grid">
+            <button type="button" class="mode-choice-card active" data-mode-card="light">
+              <span class="mode-choice-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+                </svg>
+              </span>
+              <div>
+                <strong>Light Mode</strong>
+                <span>Warm parchment &amp; crisp daylight surfaces</span>
+              </div>
+            </button>
+
+            <button type="button" class="mode-choice-card" data-mode-card="dark">
+              <span class="mode-choice-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+                </svg>
+              </span>
+              <div>
+                <strong>Dark Mode</strong>
+                <span>Deep roasted night surfaces &amp; soft contrast</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 12 Dual-Color Theme Combinations -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="eyebrow">DUAL-TONE PALETTE STUDIO</span>
+            <h2>Theme Combinations</h2>
+            <p>Pick from 12 curated two-color combinations — including the default Potato &amp; Crimson and the classic V1 Matcha Green.</p>
+          </div>
+          <div id="settings-theme-grid" class="settings-theme-grid"></div>
+        </div>
+
+        <!-- Account Shortcuts -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="eyebrow">CHEF ACCOUNT</span>
+            <h2>Profile &amp; Session</h2>
+            <p>Update your username, profile photo, or Rizz bio anytime.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <button type="button" id="settings-edit-profile-btn" class="button button-dark">Edit Profile &amp; Rizz</button>
+            <button type="button" class="button button-outline" data-logout-trigger>Sign out</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- Desktop Right Rail -->
@@ -678,6 +766,7 @@
     <!-- Mobile Theme & Dark Mode Controls (inputs inside dialog so showModal() top-layer works natively) -->
     <input class="theme-state" type="checkbox" id="mobile-theme-dark" data-theme-dark-toggle aria-label="Toggle dark mode">
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-potato" value="potato" data-theme-palette="potato" checked>
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-matcha" value="matcha" data-theme-palette="matcha">
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-crimson" value="crimson" data-theme-palette="crimson">
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-golden" value="golden" data-theme-palette="golden">
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-ocean" value="ocean" data-theme-palette="ocean">
@@ -698,15 +787,22 @@
         <span class="theme-dock-sep"></span>
         <div class="palette-swatches">
           <label class="swatch swatch-potato" for="mobile-palette-potato" title="Potato &amp; Crimson"></label>
-          <label class="swatch swatch-crimson" for="mobile-palette-crimson" title="Chili Red"></label>
-          <label class="swatch swatch-golden" for="mobile-palette-golden" title="Roasted Gold"></label>
-          <label class="swatch swatch-ocean" for="mobile-palette-ocean" title="Ocean Blue"></label>
-          <label class="swatch swatch-violet" for="mobile-palette-violet" title="Twilight Violet"></label>
+          <label class="swatch swatch-matcha" for="mobile-palette-matcha" title="Classic Green"></label>
+          <label class="swatch swatch-crimson" for="mobile-palette-crimson" title="Chili &amp; Saffron"></label>
+          <label class="swatch swatch-golden" for="mobile-palette-golden" title="Honey &amp; Cinnamon"></label>
+          <button type="button" id="mobile-more-themes-btn" class="theme-dock-more-btn" title="All 12 Theme Combinations">+</button>
         </div>
       </div>
     </div>
 
     <div class="mobile-sheet-actions">
+      <button type="button" id="sheet-settings-btn" class="sheet-menu-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+        </svg>
+        <span>Settings &amp; 12 Theme Combinations</span>
+      </button>
       <button type="button" id="sheet-edit-profile-btn" class="sheet-menu-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 20h9"></path>

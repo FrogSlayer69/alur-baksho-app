@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const viewBoxes = document.getElementById('view-boxes');
   const viewSingleBox = document.getElementById('view-single-box');
   const viewNotifications = document.getElementById('view-notifications');
+  const viewSettings = document.getElementById('view-settings');
 
   const ytChipsScroll = document.getElementById('yt-chips-scroll');
   const homeComposerCard = document.getElementById('home-composer-card');
@@ -307,6 +308,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     viewBoxes.hidden = targetView !== 'boxes';
     viewSingleBox.hidden = targetView !== 'single-box';
     viewNotifications.hidden = targetView !== 'notifications';
+    if (viewSettings) viewSettings.hidden = targetView !== 'settings';
 
     if (targetView === 'home') {
       homeFilterMode = options.filter || 'all';
@@ -350,6 +352,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       setActiveSidebarButton('notifications');
       topbarTitle.textContent = 'NOTIFICATIONS';
       renderNotificationsView();
+    } else if (targetView === 'settings') {
+      setActiveSidebarButton('settings');
+      topbarTitle.textContent = 'SETTINGS & THEMES';
+      if (typeof window.renderSettingsThemeGrid === 'function') {
+        window.renderSettingsThemeGrid();
+      }
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1983,6 +1991,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (nav === 'saved') switchMainView('home', { filter: 'saved' });
       else if (nav === 'mine') switchMainView('home', { filter: 'mine' });
       else if (nav === 'boxes') switchMainView('boxes', { hubFilter: 'all' });
+      else if (nav === 'settings') switchMainView('settings');
       else if (nav === 'notifications') {
         switchMainView('notifications');
         // Mark unread non-invite notifications read subtly
@@ -2021,6 +2030,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('sidebar-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
   document.getElementById('rail-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
   document.getElementById('profile-modal-edit-self-btn')?.addEventListener('click', openEditProfileModal);
+  document.getElementById('settings-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
+
+  document.getElementById('topbar-more-themes-btn')?.addEventListener('click', () => {
+    switchMainView('settings');
+  });
+  document.getElementById('mobile-more-themes-btn')?.addEventListener('click', () => {
+    document.getElementById('mobile-profile-dialog')?.close();
+    switchMainView('settings');
+  });
+  document.getElementById('sheet-settings-btn')?.addEventListener('click', () => {
+    document.getElementById('mobile-profile-dialog')?.close();
+    switchMainView('settings');
+  });
 
   document.getElementById('sheet-saved-posts-btn')?.addEventListener('click', () => {
     document.getElementById('mobile-profile-dialog')?.close();
