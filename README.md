@@ -1,0 +1,98 @@
+# Alur Baksho V2 🥔📦
+
+> **Cook your potatoes together.** An upgraded social storytelling & private crew platform powered by **Netlify** and **Supabase** (PostgreSQL + Row Level Security + Storage + Realtime + Edge Functions).
+
+- **Live V2 App:** https://alur-baksho-v2.netlify.app
+- **GitHub Repository:** https://github.com/FrogSlayer69/alur-baksho-v2
+
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/FrogSlayer69/alur-baksho-v2)
+
+---
+
+## What's New in Alur Baksho V2
+
+1. **Cook Your Potato Composer & Direct Image Uploads** — Share stories with direct browser image optimization and upload to Supabase Storage (`alur-baksho-v2-media`).
+2. **Facebook-Style + Custom Post Reactions** — Every story keeps the classic default reactions (`👍 ❤️ 😂 😮 😢 🔥`) while letting authors attach custom reaction emojis (`🥔 🌶️ 💀 🫡 ✨`) when cooking a post.
+3. **React, Comment, Share, & Save** — Full 4-button action bar on every post with deep-link sharing (`?post=<id>`) and personal Saved Potatoes bookmarking.
+4. **Nested Comments (Collapsed by Default)** — Reply to any comment; nested threads stay neatly tucked behind `"View X replies"` until expanded.
+5. **Hidden Anonymous Commenting** — A discreet `⋯` toggle inside the comment input unlocks anonymous commenting for sensitive notes, masked at the Postgres view layer (`public.v2_comments_feed`) so commenter identities are never exposed over the network.
+6. **Private Boxes (Bakshos), YouTube-Style Home Chips, & Recent Boxes** — Create private Boxes, jump into them from compact YouTube-style chips on Home, or browse **Recently Navigated Boxes** inside the Box hub.
+7. **Box Privacy + Facebook-Style Home Feed Algorithm** — Box stories stay strictly visible only inside their respective Box to members, while Global Home stays clean and ranks stories from Box-mates ("friends") and viral top-reaction posts first.
+8. **Live Realtime Box Group Chat** — Every Box includes a real-time group chat powered by Supabase Realtime (`v2_box_messages`).
+9. **Username Search, Box Invites, & Single Admin Crown** — Search usernames to invite friends into a Box; each Box has a single Admin who can transfer the Admin role (`v2_assign_box_admin` RPC).
+10. **Blurred Floating Chef Card ("Rizz" & Mutuals)** — Tap any user's avatar or name on posts, comments, chat, or members to open a Discord-style blurred modal showing their **Rizz** bio, **Invite to Box** action, and **Mutual Friends & Boxes** (displaying up to 3 pills + `+N more mutual`), while keeping email addresses 100% private.
+11. **Mobile-First 5-Tab Bottom Bar** — Dedicated mobile navigation (`Home`, `Box`, `Cook`, `Notifications`, and `Profile` with your avatar opening Profile/Rizz editing, Saved Potatoes, My Potatoes, Theme switcher, and Sign out).
+12. **Signature Potato-in-Box Loader & Cookie Themes** — Instant cached `#ff0000` Box + `#DD9220` dotted Potato flash/glaze loader on first load and refresh, paired with 1-year cookie-persisted Dark Mode and 5 color palettes (`Roasted Potato & Crimson` default).
+
+---
+
+## Quick Start (Run Locally in 30 Seconds)
+
+No build step is required to run locally:
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/FrogSlayer69/alur-baksho-v2.git
+   cd alur-baksho-v2
+   ```
+
+2. **Serve the `frontend/` directory with any static server:**
+   ```bash
+   # Using Python 3:
+   python -m http.server 5500 --directory frontend
+
+   # Or using Node.js:
+   npx serve frontend -l 5500
+   ```
+
+3. Open **http://localhost:5500** in your browser.
+
+> `frontend/js/config.js` comes pre-configured with the public Supabase project URL and publishable key (`sb_publishable_...`), protected by PostgreSQL Row Level Security (RLS).
+
+---
+
+## Bring Your Own Supabase & Netlify Setup
+
+If you want to host your own independent database and deployment:
+
+1. Create a new project at [supabase.com](https://supabase.com).
+2. Open the **SQL Editor** and run [`supabase/migrations/20261129000001_alur_baksho_v2_schema.sql`](supabase/migrations/20261129000001_alur_baksho_v2_schema.sql) to create all `v2_*` tables, RLS policies, `v2_comments_feed` view, `v2_assign_box_admin` RPC, `alur-baksho-v2-media` storage bucket, and Realtime publication.
+3. Deploy the instant-signup Edge Function [`supabase/functions/register-v2/index.ts`](supabase/functions/register-v2/index.ts):
+   ```bash
+   supabase functions deploy register-v2 --no-verify-jwt
+   ```
+4. Copy [`frontend/js/config.example.js`](frontend/js/config.example.js) to `frontend/js/config.js` (or set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Netlify Environment Variables — `scripts/build-config.sh` injects them automatically at deploy time).
+
+---
+
+## Project Structure
+
+```text
+alur-baksho-v2/
+├── frontend/
+│   ├── index.html                           # Login page + Potato-in-Box loader
+│   ├── register.html                        # Instant signup + Rizz + Avatar upload
+│   ├── feed.html                            # Home, Boxes, Realtime Chat, Alerts, & Modals
+│   ├── assets/css/styles.css                # Roasted Potato & Crimson theme + Dark mode
+│   └── js/
+│       ├── config.js                        # Public Supabase V2 configuration
+│       ├── config.example.js                # Template for custom Supabase setups
+│       ├── login.js                         # Login flow
+│       ├── register.js                      # Instant signup + photo upload flow
+│       ├── feed.js                          # Core V2 social, Box, Chat, & Rizz engine
+│       ├── vendor/supabase.min.js           # Vendored @supabase/supabase-js v2
+│       └── utils/
+│           ├── api.js                       # Supabase client, profile sync, loader helpers
+│           ├── auth.js                      # Session guard, avatar chrome, logout
+│           ├── image_upload.js              # Client resize + Storage upload
+│           ├── theme.js                     # 1-year cookie theme & dark mode sync
+│           └── calculate_time_difference.js # Relative timestamps
+├── scripts/
+│   └── build-config.sh                      # Netlify build-time config generator
+├── supabase/
+│   ├── functions/register-v2/index.ts       # Instant email-confirmed signup Edge Function
+│   └── migrations/20261129000001_alur_baksho_v2_schema.sql
+├── ER_DIAGRAM.md                            # V2 Entity-Relationship Diagram
+├── netlify.toml                             # Netlify build & security headers config
+└── README.md
+```

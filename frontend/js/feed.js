@@ -1,0 +1,2556 @@
+// Alur Baksho V2 — Complete Feed, Boxes, Realtime Chat, Reactions, Nested/Anonymous Comments, & Rizz Modal
+
+const DEFAULT_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  wireLogoutButtons();
+
+  const currentUser = await protectPage();
+  if (!currentUser) return;
+
+  populateUserChrome(currentUser);
+
+  // =========================================================================
+  // APPLICATION STATE
+  // =========================================================================
+  let activeMainView = 'home'; // 'home' | 'boxes' | 'single-box' | 'notifications'
+  let homeFilterMode = 'all';  // 'all' | 'saved' | 'mine'
+  let homeSortMode = 'algo';   // 'algo' | 'recent'
+  let boxHubFilter = 'all';    // 'all' | 'recent'
+
+  let activeBoxId = null;
+  let activeBoxSubtab = 'stories'; // 'stories' | 'chat' | 'members'
+  let activeChatChannel = null;
+  let notifChannel = null;
+
+  let allBoxesById = new Map();
+  let allBoxMembers = []; // { box_id, user_id, role, joined_at, profile }
+  let myBoxIds = new Set();
+  let myRoleByBoxId = new Map();
+  let friendUserIds = new Set(); // Users sharing >= 1 Box with currentUser
+  let recentBoxVisits = []; // { box_id, visited_at }
+  let savedPostIds = new Set();
+  let notifications = [];
+  let pendingInvites = [];
+  let allPosts = [];
+
+  // UI transient states
+  const expandedCommentThreads = new Set(); // Collapsed by default (#1)
+  let openReactionTrayPostId = null;
+  let activeReplyTarget = null; // { postId, commentId, authorName }
+  let editingPostId = null;
+  let editRemoveCurrentImage = false;
+  let profileModalTargetUserId = null;
+
+  let homePreviewObjectUrl = null;
+  let boxPreviewObjectUrl = null;
+  let editPreviewObjectUrl = null;
+  let profileEditPreviewUrl = null;
+
+  // =========================================================================
+  // DOM REFERENCES
+  // =========================================================================
+  const topbarTitle = document.getElementById('topbar-title');
+  const notifBadge = document.getElementById('notif-badge');
+  const toastEl = document.getElementById('toast');
+
+  const viewHome = document.getElementById('view-home');
+  const viewBoxes = document.getElementById('view-boxes');
+  const viewSingleBox = document.getElementById('view-single-box');
+  const viewNotifications = document.getElementById('view-notifications');
+
+  const ytChipsScroll = document.getElementById('yt-chips-scroll');
+  const homeComposerCard = document.getElementById('home-composer-card');
+  const homeFeedList = document.getElementById('home-feed-list');
+  const feedModeEyebrow = document.getElementById('feed-mode-eyebrow');
+  const feedModeHeading = document.getElementById('feed-mode-heading');
+  const homeSortPills = document.getElementById('home-sort-pills');
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2800);
+  }
+
+  // Extract custom emojis cleanly (#2)
+  function parseCustomEmojis(rawText = '') {
+    const cleaned = String(rawText || '').trim();
+    if (!cleaned) return [];
+
+    let segments = [];
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const seg = new Intl.Segmenter('en', { granularity: 'grapheme' });
+      segments = Array.from(seg.segment(cleaned), (s) => s.segment.trim()).filter(Boolean);
+    } else {
+      segments = Array.from(cleaned).map((c) => c.trim()).filter(Boolean);
+    }
+
+    const emojiRegex = /\p{Extended_Pictographic}/u;
+    const unique = [];
+    for (const token of segments) {
+      if (emojiRegex.test(token) && !DEFAULT_REACTIONS.includes(token) && !unique.includes(token)) {
+        unique.push(token);
+      }
+      if (unique.length >= 6) break;
+    }
+    return unique;
+  }
+
+  function shortBoxName(name = '') {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) return 'Box';
+    const firstWord = trimmed.split(/\s+/)[0];
+    if (firstWord.length <= 13) return firstWord;
+    return firstWord.slice(0, 12) + '…';
+  }
+
+  // =========================================================================
+  // DATA LOADING (SUPABASE V2 TABLES, VIEW, & RPC)
+  // =========================================================================
+  async function loadSocialGraphAndNotifications() {
+    const client = ensureSupabaseReady();
+
+    const [boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
+      client.from('v2_boxes').select('id, name, description, accent_emoji, created_by, created_at').order('created_at', { ascending: false }),
+      client.from('v2_box_members').select('box_id, user_id, role, joined_at, v2_profiles(id, username, avatar_url, rizz, created_at)'),
+      client.from('v2_recent_boxes').select('box_id, visited_at').eq('user_id', currentUser.id).order('visited_at', { ascending: false }).limit(12),
+      client.from('v2_saved_posts').select('post_id').eq('user_id', currentUser.id),
+      client.from('v2_notifications').select('id, recipient_id, actor_id, type, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
+      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
+    ]);
+
+    allBoxesById = new Map();
+    (boxesRes.data || []).forEach((b) => allBoxesById.set(b.id, b));
+
+    allBoxMembers = (membersRes.data || []).map((m) => ({
+      box_id: m.box_id,
+      user_id: m.user_id,
+      role: m.role,
+      joined_at: m.joined_at,
+      profile: Array.isArray(m.v2_profiles) ? m.v2_profiles[0] : m.v2_profiles
+    }));
+
+    myBoxIds = new Set();
+    myRoleByBoxId = new Map();
+    allBoxMembers.forEach((m) => {
+      if (m.user_id === currentUser.id) {
+        myBoxIds.add(m.box_id);
+        myRoleByBoxId.set(m.box_id, m.role);
+      }
+    });
+
+    friendUserIds = new Set();
+    allBoxMembers.forEach((m) => {
+      if (myBoxIds.has(m.box_id) && m.user_id !== currentUser.id) {
+        friendUserIds.add(m.user_id);
+      }
+    });
+
+    recentBoxVisits = (recentRes.data || []).filter((r) => myBoxIds.has(r.box_id) && allBoxesById.has(r.box_id));
+    savedPostIds = new Set((savedRes.data || []).map((s) => s.post_id));
+    notifications = notifRes.data || [];
+    pendingInvites = invitesRes.data || [];
+
+    updateNotificationBadge();
+    updateRailStats();
+    renderHomeChips();
+    renderRailRecentBoxes();
+  }
+
+  async function loadAllPosts() {
+    const client = ensureSupabaseReady();
+
+    const [postsRes, reactionsRes, commentsRes] = await Promise.all([
+      client
+        .from('v2_posts')
+        .select('id, user_id, box_id, content, image_url, custom_emojis, created_at, updated_at, v2_profiles(id, username, avatar_url, rizz, created_at), v2_boxes(id, name, accent_emoji)')
+        .order('created_at', { ascending: false })
+        .limit(150),
+      client.from('v2_post_reactions').select('post_id, user_id, emoji'),
+      client
+        .from('v2_comments_feed')
+        .select('id, post_id, parent_comment_id, content, is_anonymous, created_at, public_user_id, author_username, author_avatar, is_mine')
+        .order('created_at', { ascending: true })
+    ]);
+
+    if (postsRes.error) {
+      throw new Error(postsRes.error.message || 'Unable to load potato stories.');
+    }
+
+    const reactionsByPost = new Map();
+    (reactionsRes.data || []).forEach((r) => {
+      if (!reactionsByPost.has(r.post_id)) reactionsByPost.set(r.post_id, []);
+      reactionsByPost.get(r.post_id).push(r);
+    });
+
+    const commentsByPost = new Map();
+    (commentsRes.data || []).forEach((c) => {
+      if (!commentsByPost.has(c.post_id)) commentsByPost.set(c.post_id, []);
+      commentsByPost.get(c.post_id).push(c);
+    });
+
+    allPosts = (postsRes.data || []).map((row) => {
+      const author = Array.isArray(row.v2_profiles) ? row.v2_profiles[0] : row.v2_profiles;
+      const box = Array.isArray(row.v2_boxes) ? row.v2_boxes[0] : row.v2_boxes;
+      const postReactions = reactionsByPost.get(row.id) || [];
+      const postComments = commentsByPost.get(row.id) || [];
+
+      const countsByEmoji = new Map();
+      let myReaction = null;
+      postReactions.forEach((r) => {
+        countsByEmoji.set(r.emoji, (countsByEmoji.get(r.emoji) || 0) + 1);
+        if (r.user_id === currentUser.id) myReaction = r.emoji;
+      });
+
+      return {
+        id: row.id,
+        user_id: row.user_id,
+        box_id: row.box_id,
+        content: row.content,
+        image_url: row.image_url || null,
+        custom_emojis: Array.isArray(row.custom_emojis) ? row.custom_emojis : [],
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        username: author?.username || 'Chef',
+        userImageUrl: author?.avatar_url || null,
+        boxName: box?.name || null,
+        boxEmoji: box?.accent_emoji || '🥔',
+        reactions: postReactions,
+        reactionCounts: Array.from(countsByEmoji.entries()).map(([emoji, count]) => ({ emoji, count })),
+        myReaction,
+        comments: postComments
+      };
+    });
+
+    updateRailStats();
+  }
+
+  function updateRailStats() {
+    const statPosts = document.getElementById('rail-stat-posts');
+    if (statPosts) {
+      const myCount = allPosts.filter((p) => p.user_id === currentUser.id).length;
+      statPosts.textContent = String(myCount);
+    }
+    const statBoxes = document.getElementById('rail-stat-boxes');
+    if (statBoxes) {
+      statBoxes.textContent = String(myBoxIds.size);
+    }
+  }
+
+  function updateNotificationBadge() {
+    if (!notifBadge) return;
+    const unreadCount = notifications.filter((n) => !n.is_read).length;
+    if (unreadCount > 0) {
+      notifBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+      notifBadge.hidden = false;
+    } else {
+      notifBadge.hidden = true;
+    }
+  }
+
+  // =========================================================================
+  // #13 FACEBOOK-STYLE FEED RANKING ALGORITHM (FRIENDS FIRST + TOP REACTIONS)
+  // =========================================================================
+  function computeHomeAlgorithmScore(post) {
+    const ageMs = Math.max(0, Date.now() - new Date(post.created_at).getTime());
+    const ageHours = ageMs / 3600000;
+
+    // Newly cooked posts by the current user stay pinned near top for immediate feedback
+    const freshSelfBoost = post.user_id === currentUser.id && ageHours < 0.35 ? 45 : 0;
+    // Priority 1: Box-mates ("friends") receive strong affinity boost
+    const friendBoost = friendUserIds.has(post.user_id) ? 30 : 0;
+    // Priority 2: Viral / top-reaction global posts & lively threads
+    const reactionWeight = post.reactions.length * 4.5;
+    const commentWeight = post.comments.length * 2.4;
+
+    const rawSignal = 16 + freshSelfBoost + friendBoost + reactionWeight + commentWeight;
+    return rawSignal / Math.pow(ageHours + 2, 1.12);
+  }
+
+  // =========================================================================
+  // NAVIGATION & VIEW SWITCHING (#4: Home -> Box -> Notifications)
+  // =========================================================================
+  function setActiveSidebarButton(navKey) {
+    document.querySelectorAll('.side-nav-item[data-nav]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nav === navKey);
+    });
+  }
+
+  function cleanupBoxRealtimeChat() {
+    if (activeChatChannel && supabaseClient) {
+      supabaseClient.removeChannel(activeChatChannel);
+      activeChatChannel = null;
+    }
+  }
+
+  function switchMainView(targetView, options = {}) {
+    if (targetView !== 'single-box') {
+      cleanupBoxRealtimeChat();
+    }
+
+    activeMainView = targetView;
+    viewHome.hidden = targetView !== 'home';
+    viewBoxes.hidden = targetView !== 'boxes';
+    viewSingleBox.hidden = targetView !== 'single-box';
+    viewNotifications.hidden = targetView !== 'notifications';
+
+    if (targetView === 'home') {
+      homeFilterMode = options.filter || 'all';
+      if (homeFilterMode === 'saved') {
+        setActiveSidebarButton('saved');
+        topbarTitle.textContent = 'SAVED POTATOES';
+        homeComposerCard.hidden = true;
+        homeSortPills.hidden = true;
+        feedModeEyebrow.textContent = 'BOOKMARKED';
+        feedModeHeading.textContent = 'Your Saved Potatoes';
+      } else if (homeFilterMode === 'mine') {
+        setActiveSidebarButton('mine');
+        topbarTitle.textContent = 'MY POTATOES';
+        homeComposerCard.hidden = false;
+        homeSortPills.hidden = true;
+        feedModeEyebrow.textContent = 'YOUR ARCHIVE';
+        feedModeHeading.textContent = 'Potatoes You Cooked';
+      } else {
+        setActiveSidebarButton('home');
+        topbarTitle.textContent = 'HOME KITCHEN';
+        homeComposerCard.hidden = false;
+        homeSortPills.hidden = false;
+        feedModeEyebrow.textContent = 'GLOBAL HOME';
+        feedModeHeading.textContent =
+          homeSortMode === 'algo' ? 'Box-Mates & Top Roasted Stories' : 'Latest Global Stories';
+      }
+      renderHomeChips();
+      renderHomeFeed();
+    } else if (targetView === 'boxes') {
+      setActiveSidebarButton('boxes');
+      topbarTitle.textContent = 'YOUR BAKSHOS';
+      if (options.hubFilter) {
+        boxHubFilter = options.hubFilter;
+      }
+      renderBoxesHub();
+    } else if (targetView === 'single-box') {
+      setActiveSidebarButton('boxes');
+      const box = allBoxesById.get(activeBoxId);
+      topbarTitle.textContent = box ? `BOX · ${box.name.toUpperCase()}` : 'BOX WORKSPACE';
+    } else if (targetView === 'notifications') {
+      setActiveSidebarButton('notifications');
+      topbarTitle.textContent = 'NOTIFICATIONS';
+      renderNotificationsView();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // =========================================================================
+  // #5 YOUTUBE-STYLE CHIPS ON HOME + RECENT BOXES WIDGET
+  // =========================================================================
+  function renderHomeChips() {
+    if (!ytChipsScroll) return;
+
+    const myBoxes = Array.from(myBoxIds)
+      .map((id) => allBoxesById.get(id))
+      .filter(Boolean);
+
+    let html = `
+      <button type="button" class="yt-chip ${homeFilterMode === 'all' && activeMainView === 'home' ? 'active' : ''}" data-chip="all">
+        🥔 All
+      </button>
+    `;
+
+    myBoxes.forEach((box) => {
+      const compact = shortBoxName(box.name);
+      html += `
+        <button type="button" class="yt-chip" data-chip-box="${escapeHtml(box.id)}" title="Open ${escapeHtml(box.name)}">
+          <span>${escapeHtml(box.accent_emoji || '🥔')}</span>
+          <span>${escapeHtml(compact)}</span>
+        </button>
+      `;
+    });
+
+    html += `
+      <button type="button" class="yt-chip" data-chip="new-box" title="Create a new Box">
+        + New Box
+      </button>
+    `;
+
+    ytChipsScroll.innerHTML = html;
+  }
+
+  function renderRailRecentBoxes() {
+    const container = document.getElementById('rail-recent-boxes-list');
+    if (!container) return;
+
+    if (!recentBoxVisits.length) {
+      container.innerHTML = `<p style="margin:0;color:var(--text-faint);font-size:12px;">Enter any Box to pin it here for instant access.</p>`;
+      return;
+    }
+
+    container.innerHTML = recentBoxVisits
+      .slice(0, 4)
+      .map((visit) => {
+        const box = allBoxesById.get(visit.box_id);
+        if (!box) return '';
+        return `
+          <button type="button" class="sheet-menu-btn" style="height:38px;padding:0 11px;font-size:12.5px;" data-open-box="${escapeHtml(box.id)}">
+            <span>${escapeHtml(box.accent_emoji || '🥔')}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(box.name)}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  // =========================================================================
+  // RENDER POST CARDS (#1 Nested Comments, #2 Custom Reactions, #3 4-Buttons, #9 Hidden Anon)
+  // =========================================================================
+  function renderAvatarMarkup(username, imageUrl, extraClass = '') {
+    const initials = escapeHtml(getInitials(username));
+    const cls = `avatar ${extraClass}`.trim();
+    if (imageUrl) {
+      return `<div class="${cls}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(username)} avatar" loading="lazy"></div>`;
+    }
+    return `<div class="${cls}">${initials}</div>`;
+  }
+
+  function buildNestedCommentsMarkup(post) {
+    const comments = post.comments || [];
+    if (!comments.length) {
+      return `<p class="no-comments">No comments yet — be the first to taste-test this potato.</p>`;
+    }
+
+    const commentById = new Map(comments.map((c) => [c.id, c]));
+    const topLevel = [];
+    const repliesMap = new Map();
+
+    // Group replies under their root top-level parent so nested replies never get lost
+    comments.forEach((c) => {
+      if (!c.parent_comment_id || !commentById.has(c.parent_comment_id)) {
+        topLevel.push(c);
+      } else {
+        let rootParent = commentById.get(c.parent_comment_id);
+        let guard = 0;
+        while (rootParent?.parent_comment_id && commentById.has(rootParent.parent_comment_id) && guard < 10) {
+          rootParent = commentById.get(rootParent.parent_comment_id);
+          guard++;
+        }
+        const rootId = rootParent ? rootParent.id : c.parent_comment_id;
+        if (!repliesMap.has(rootId)) repliesMap.set(rootId, []);
+        repliesMap.get(rootId).push(c);
+      }
+    });
+
+    const renderSingleCommentRow = (c, rootId) => {
+      const isAnon = Boolean(c.is_anonymous);
+      const authorAttr = !isAnon && c.public_user_id ? `data-user-card="${escapeHtml(c.public_user_id)}"` : '';
+      const clickableCls = !isAnon && c.public_user_id ? 'clickable-user' : '';
+
+      const avatarHtml = isAnon
+        ? `<div class="avatar comment-avatar anon-avatar" title="Anonymous Potato">🕵️</div>`
+        : `<div class="${clickableCls}" ${authorAttr}>${renderAvatarMarkup(c.author_username, c.author_avatar, 'comment-avatar')}</div>`;
+
+      const isReplyingHere =
+        activeReplyTarget && activeReplyTarget.postId === post.id && activeReplyTarget.commentId === rootId && activeReplyTarget.triggerId === c.id;
+
+      return `
+        <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
+          <div class="comment-row">
+            ${avatarHtml}
+            <div class="comment-body-wrap">
+              <div class="comment-body">
+                <div class="comment-meta">
+                  <strong class="${clickableCls}" ${authorAttr}>${escapeHtml(c.author_username)}</strong>
+                  ${isAnon ? '<span class="anon-tag">ANON</span>' : ''}
+                  <span class="comment-time">${escapeHtml(calculateTimeDifference(c.created_at))}</span>
+                </div>
+                <p class="comment-text">${escapeHtml(c.content)}</p>
+              </div>
+              <div class="comment-underbar">
+                <button type="button" class="comment-link-btn" data-reply-btn="${escapeHtml(post.id)}" data-root-comment="${escapeHtml(rootId)}" data-trigger-comment="${escapeHtml(c.id)}" data-reply-author="${escapeHtml(c.author_username)}">
+                  Reply
+                </button>
+                ${
+                  c.is_mine
+                    ? `<button type="button" class="comment-link-btn danger" data-delete-comment="${escapeHtml(c.id)}">Delete</button>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+          ${
+            isReplyingHere
+              ? buildCommentComposerMarkup(post.id, rootId, `Reply to ${c.author_username}...`, true)
+              : ''
+          }
+        </div>
+      `;
+    };
+
+    return `
+      <div class="comments-list">
+        ${topLevel
+          .map((root) => {
+            const replies = repliesMap.get(root.id) || [];
+            const isExpanded = expandedCommentThreads.has(root.id);
+            const replyCount = replies.length;
+
+            let repliesSection = '';
+            if (replyCount > 0) {
+              const toggleLabel = isExpanded
+                ? `▴ Hide ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`
+                : `↳ View ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`;
+
+              repliesSection = `
+                <button type="button" class="replies-toggle-btn" data-toggle-replies="${escapeHtml(root.id)}">
+                  ${toggleLabel}
+                </button>
+                ${
+                  isExpanded
+                    ? `<div class="replies-container">${replies.map((rep) => renderSingleCommentRow(rep, root.id)).join('')}</div>`
+                    : ''
+                }
+              `;
+            }
+
+            return `
+              <div class="comment-thread">
+                ${renderSingleCommentRow(root, root.id)}
+                ${repliesSection}
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  // #9 Hidden Anonymous Commenting Drawer inside comment composer
+  function buildCommentComposerMarkup(postId, parentCommentId = '', placeholder = 'Write a comment...', isInlineReply = false) {
+    const wrapClass = isInlineReply ? 'comment-composer-wrap inline-reply-wrap' : 'comment-composer-wrap';
+    return `
+      <div class="${wrapClass}" data-composer-shell>
+        <form class="comment-form" data-comment-form="${escapeHtml(postId)}" data-parent-comment="${escapeHtml(parentCommentId)}">
+          <div class="comment-input-shell">
+            <input type="text" name="comment" placeholder="${escapeHtml(placeholder)}" maxlength="1000" autocomplete="off" required>
+            <input type="checkbox" name="is_anonymous" class="visually-hidden" data-anon-checkbox>
+            <button type="button" class="comment-secret-dots" data-toggle-anon-drawer title="Comment options">⋯</button>
+          </div>
+          <button type="submit" class="comment-submit-btn">${isInlineReply ? 'Reply' : 'Post'}</button>
+        </form>
+        <div class="comment-anon-drawer" data-anon-drawer hidden>
+          <label>
+            <input type="checkbox" data-anon-mirror>
+            <span>🕵️ Comment anonymously</span>
+          </label>
+          <span>Use only when sensitive</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPostCardMarkup(post, showBoxBadge = false) {
+    const isOwner = post.user_id === currentUser.id;
+    const isFriend = friendUserIds.has(post.user_id);
+    const isSaved = savedPostIds.has(post.id);
+    const trayEmojis = [...DEFAULT_REACTIONS];
+    (post.custom_emojis || []).forEach((em) => {
+      if (!trayEmojis.includes(em)) trayEmojis.push(em);
+    });
+
+    const isTrayOpen = openReactionTrayPostId === post.id;
+    const totalReactions = post.reactions.length;
+    const totalComments = post.comments.length;
+
+    return `
+      <article class="post-card" id="post-${escapeHtml(post.id)}" data-post-id="${escapeHtml(post.id)}">
+        <div class="post-head">
+          <div class="post-author">
+            <div class="clickable-user" data-user-card="${escapeHtml(post.user_id)}">
+              ${renderAvatarMarkup(post.username, post.userImageUrl)}
+            </div>
+            <div class="post-author-info">
+              <div class="post-author-row">
+                <strong class="post-author-name clickable-user" data-user-card="${escapeHtml(post.user_id)}">
+                  ${escapeHtml(post.username)}
+                </strong>
+                ${
+                  showBoxBadge && post.box_id && post.boxName
+                    ? `<button type="button" class="post-box-pill" data-open-box="${escapeHtml(post.box_id)}">${escapeHtml(post.boxEmoji)} ${escapeHtml(post.boxName)}</button>`
+                    : ''
+                }
+                ${
+                  !post.box_id && isFriend
+                    ? `<span class="post-friend-badge">🥔 Box-mate</span>`
+                    : ''
+                }
+              </div>
+              <time class="post-time">${escapeHtml(calculateTimeDifference(post.created_at))}</time>
+            </div>
+          </div>
+
+          ${
+            isOwner
+              ? `<div class="post-owner-actions">
+                  <button type="button" class="post-action" data-edit-post="${escapeHtml(post.id)}">Edit</button>
+                  <button type="button" class="post-action delete" data-delete-post="${escapeHtml(post.id)}">Delete</button>
+                </div>`
+              : ''
+          }
+        </div>
+
+        <p class="post-copy">${escapeHtml(post.content)}</p>
+
+        ${
+          post.image_url
+            ? `<img class="post-image" src="${escapeHtml(post.image_url)}" alt="Photo cooked by ${escapeHtml(post.username)}" loading="lazy">`
+            : ''
+        }
+
+        ${
+          totalReactions > 0 || totalComments > 0
+            ? `<div class="post-stats-strip">
+                <div class="reaction-summary-pills">
+                  ${post.reactionCounts
+                    .map(
+                      (rc) => `
+                      <button type="button" class="reaction-chip-count ${post.myReaction === rc.emoji ? 'mine' : ''}" data-quick-react="${escapeHtml(post.id)}" data-emoji="${escapeHtml(rc.emoji)}">
+                        <span>${escapeHtml(rc.emoji)}</span>
+                        <span>${rc.count}</span>
+                      </button>
+                    `
+                    )
+                    .join('')}
+                </div>
+                <span>${totalComments} ${totalComments === 1 ? 'comment' : 'comments'}</span>
+              </div>`
+            : ''
+        }
+
+        <!-- #3 Four-Button Action Bar: React | Comment | Share | Save -->
+        <div class="post-actions-bar">
+          <div class="reaction-control">
+            <button type="button" class="action-bar-btn ${post.myReaction ? 'is-active' : ''}" data-open-tray="${escapeHtml(post.id)}">
+              <span class="action-emoji-glyph">${escapeHtml(post.myReaction || '👍')}</span>
+              <span>${post.myReaction ? 'Reacted' : 'React'}</span>
+            </button>
+
+            <div class="reaction-tray" data-tray-for="${escapeHtml(post.id)}" ${isTrayOpen ? '' : 'hidden'}>
+              ${trayEmojis
+                .map(
+                  (em) => `
+                  <button type="button" class="tray-emoji-btn ${post.myReaction === em ? 'selected' : ''}" data-pick-reaction="${escapeHtml(post.id)}" data-emoji="${escapeHtml(em)}" title="React ${escapeHtml(em)}">
+                    ${escapeHtml(em)}
+                  </button>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <button type="button" class="action-bar-btn" data-focus-comment="${escapeHtml(post.id)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 1 1 21 12Z"></path>
+            </svg>
+            <span>Comment</span>
+          </button>
+
+          <button type="button" class="action-bar-btn" data-share-post="${escapeHtml(post.id)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path>
+            </svg>
+            <span>Share</span>
+          </button>
+
+          <button type="button" class="action-bar-btn ${isSaved ? 'is-active' : ''}" data-save-post="${escapeHtml(post.id)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path>
+            </svg>
+            <span>${isSaved ? 'Saved' : 'Save'}</span>
+          </button>
+        </div>
+
+        <div class="post-comments">
+          ${buildNestedCommentsMarkup(post)}
+          ${buildCommentComposerMarkup(post.id, '', 'Add a comment...')}
+        </div>
+      </article>
+    `;
+  }
+
+  function renderHomeFeed() {
+    if (!homeFeedList) return;
+
+    let visible = [];
+    let showBoxPill = false;
+
+    if (homeFilterMode === 'saved') {
+      visible = allPosts.filter((p) => savedPostIds.has(p.id));
+      showBoxPill = true;
+    } else if (homeFilterMode === 'mine') {
+      visible = allPosts.filter((p) => p.user_id === currentUser.id);
+      showBoxPill = true;
+    } else {
+      // #13 Home is clean & global (Box stories stay strictly inside their own Box sections)
+      visible = allPosts.filter((p) => !p.box_id);
+      if (homeSortMode === 'algo') {
+        visible = [...visible].sort((a, b) => computeHomeAlgorithmScore(b) - computeHomeAlgorithmScore(a));
+      } else {
+        visible = [...visible].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      }
+    }
+
+    if (!visible.length) {
+      const emptyTitle =
+        homeFilterMode === 'saved'
+          ? 'No saved potatoes yet'
+          : homeFilterMode === 'mine'
+          ? 'You have not cooked a potato yet'
+          : 'The Home kitchen is waiting';
+      const emptyCopy =
+        homeFilterMode === 'saved'
+          ? 'Tap Save on any story to bookmark it in your personal stash.'
+          : 'Cook your first potato above and add custom reaction emojis!';
+
+      homeFeedList.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size:32px;">🥔</div>
+          <h3>${escapeHtml(emptyTitle)}</h3>
+          <p>${escapeHtml(emptyCopy)}</p>
+        </div>
+      `;
+      return;
+    }
+
+    homeFeedList.innerHTML = visible.map((p) => renderPostCardMarkup(p, showBoxPill)).join('');
+  }
+
+  // =========================================================================
+  // #5 & #16 BOXES HUB + RECENTLY NAVIGATED BOXES + SINGLE BOX WORKSPACE
+  // =========================================================================
+  function renderBoxCardMarkup(box) {
+    const memberCount = allBoxMembers.filter((m) => m.box_id === box.id).length;
+    const myRole = myRoleByBoxId.get(box.id) || 'member';
+    return `
+      <article class="box-card" data-open-box="${escapeHtml(box.id)}">
+        <div class="box-card-top">
+          <span class="box-emoji-badge">${escapeHtml(box.accent_emoji || '🥔')}</span>
+          <div style="min-width:0;">
+            <h3>${escapeHtml(box.name)}</h3>
+          </div>
+        </div>
+        <p>${escapeHtml(box.description || 'Private crew baksho for stories and live group chat.')}</p>
+        <div class="box-card-meta">
+          <span>${memberCount} ${memberCount === 1 ? 'chef' : 'chefs'}</span>
+          <span class="role-pill">${myRole === 'admin' ? '👑 ADMIN' : 'MEMBER'}</span>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderBoxesHub() {
+    document.querySelectorAll('[data-box-hub-filter]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.boxHubFilter === boxHubFilter);
+    });
+
+    const pendingBlock = document.getElementById('boxes-pending-invites-block');
+    const pendingList = document.getElementById('boxes-pending-invites-list');
+    if (pendingInvites.length > 0) {
+      pendingBlock.hidden = false;
+      pendingList.innerHTML = pendingInvites
+        .map((inv) => {
+          const box = allBoxesById.get(inv.box_id);
+          const boxLabel = box ? `${box.accent_emoji || '🥔'} ${box.name}` : 'a Baksho';
+          return `
+            <div class="notif-card unread">
+              <div class="notif-main">
+                <div class="notif-text">
+                  <p>You were invited to join <strong>${escapeHtml(boxLabel)}</strong></p>
+                  <span>Accept to view Box stories and join the live chat</span>
+                </div>
+              </div>
+              <div class="notif-actions">
+                <button type="button" class="button button-dark" style="min-height:34px;padding:0 12px;" data-accept-invite="${escapeHtml(inv.id)}" data-invite-box="${escapeHtml(inv.box_id)}" data-inviter="${escapeHtml(inv.inviter_id)}">Accept</button>
+                <button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-decline-invite="${escapeHtml(inv.id)}">Decline</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    } else {
+      pendingBlock.hidden = true;
+    }
+
+    const recentBlock = document.getElementById('recent-boxes-block');
+    const allBlock = document.getElementById('all-boxes-block');
+    const recentGrid = document.getElementById('recent-boxes-grid');
+    const joinedGrid = document.getElementById('joined-boxes-grid');
+
+    const recentBoxes = recentBoxVisits.map((r) => allBoxesById.get(r.box_id)).filter(Boolean);
+    const joinedBoxes = Array.from(myBoxIds).map((id) => allBoxesById.get(id)).filter(Boolean);
+
+    if (boxHubFilter === 'recent') {
+      recentBlock.hidden = false;
+      allBlock.hidden = true;
+    } else {
+      recentBlock.hidden = recentBoxes.length === 0;
+      allBlock.hidden = false;
+    }
+
+    if (recentBoxes.length === 0) {
+      recentGrid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;padding:26px;">
+          <h3>No recently navigated Boxes yet</h3>
+          <p>Once you enter a Box, it stays pinned here so you never have to scroll through tabs.</p>
+        </div>
+      `;
+    } else {
+      recentGrid.innerHTML = recentBoxes.map(renderBoxCardMarkup).join('');
+    }
+
+    if (joinedBoxes.length === 0) {
+      joinedGrid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div style="font-size:32px;">📦</div>
+          <h3>Create your first Baksho</h3>
+          <p>Start a private Box for your friends, share stories only with members, and chat in real time.</p>
+          <button type="button" class="button button-dark" data-trigger-create-box>+ Create Box</button>
+        </div>
+      `;
+    } else {
+      joinedGrid.innerHTML = joinedBoxes.map(renderBoxCardMarkup).join('');
+    }
+  }
+
+  async function openSingleBox(boxId, initialSubtab = 'stories') {
+    const box = allBoxesById.get(boxId);
+    if (!box || !myBoxIds.has(boxId)) {
+      showToast('Join this Box first to view its stories and chat.');
+      return;
+    }
+
+    activeBoxId = boxId;
+    activeBoxSubtab = initialSubtab;
+
+    document.getElementById('single-box-emoji').textContent = box.accent_emoji || '🥔';
+    document.getElementById('single-box-name').textContent = box.name;
+    document.getElementById('single-box-desc').textContent =
+      box.description || 'Private stories & live group chat exclusively for members of this Box.';
+
+    const myRole = myRoleByBoxId.get(boxId) || 'member';
+    document.getElementById('single-box-role').textContent = myRole === 'admin' ? '👑 ADMIN' : 'MEMBER';
+    document.getElementById('box-composer-heading').textContent = `Cook a potato in ${box.name}`;
+    document.getElementById('box-composer-badge').textContent = `${box.accent_emoji || '🥔'} ${box.name}`;
+
+    const memberCount = allBoxMembers.filter((m) => m.box_id === boxId).length;
+    document.getElementById('single-box-members-tab-label').textContent = `Members (${memberCount})`;
+
+    switchMainView('single-box');
+    setSingleBoxSubtab(initialSubtab);
+
+    // Record visit in v2_recent_boxes (#5)
+    const client = ensureSupabaseReady();
+    const nowIso = new Date().toISOString();
+    recentBoxVisits = [
+      { box_id: boxId, visited_at: nowIso },
+      ...recentBoxVisits.filter((r) => r.box_id !== boxId)
+    ].slice(0, 12);
+    renderRailRecentBoxes();
+
+    client
+      .from('v2_recent_boxes')
+      .upsert({ user_id: currentUser.id, box_id: boxId, visited_at: nowIso }, { onConflict: 'user_id,box_id' })
+      .then(() => {});
+
+    await setupBoxChatAndLoadMessages(boxId);
+  }
+
+  function setSingleBoxSubtab(tab) {
+    activeBoxSubtab = tab;
+    document.querySelectorAll('[data-box-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.boxTab === tab);
+    });
+
+    document.getElementById('box-panel-stories').hidden = tab !== 'stories';
+    document.getElementById('box-panel-chat').hidden = tab !== 'chat';
+    document.getElementById('box-panel-members').hidden = tab !== 'members';
+
+    if (tab === 'stories') {
+      renderSingleBoxStories();
+    } else if (tab === 'chat') {
+      const chatList = document.getElementById('box-chat-messages');
+      if (chatList) chatList.scrollTop = chatList.scrollHeight;
+    } else if (tab === 'members') {
+      renderSingleBoxMembers();
+    }
+  }
+
+  function renderSingleBoxStories() {
+    const container = document.getElementById('box-feed-list');
+    if (!container || !activeBoxId) return;
+
+    const boxPosts = allPosts.filter((p) => p.box_id === activeBoxId);
+    if (!boxPosts.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size:30px;">🥔</div>
+          <h3>No potatoes cooked in this Box yet</h3>
+          <p>Share the first private story with everyone inside this Box!</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = boxPosts.map((p) => renderPostCardMarkup(p, false)).join('');
+  }
+
+  // =========================================================================
+  // #16 REALTIME GROUP CHAT FOR EACH BOX
+  // =========================================================================
+  let boxChatMessages = [];
+
+  function renderChatMessages() {
+    const container = document.getElementById('box-chat-messages');
+    if (!container) return;
+
+    if (!boxChatMessages.length) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin:auto;border:0;background:transparent;">
+          <div style="font-size:28px;">💬</div>
+          <h3>Start the Box conversation</h3>
+          <p>Messages here update live for every chef in this Box.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = boxChatMessages
+      .map((msg) => {
+        const isMine = msg.user_id === currentUser.id;
+        const username = msg.profile?.username || 'Chef';
+        const avatarUrl = msg.profile?.avatar_url || null;
+        return `
+          <div class="chat-msg ${isMine ? 'mine' : ''}">
+            <div class="clickable-user" data-user-card="${escapeHtml(msg.user_id)}">
+              ${renderAvatarMarkup(username, avatarUrl, 'comment-avatar')}
+            </div>
+            <div class="chat-bubble">
+              <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
+              <div>${escapeHtml(msg.content)}</div>
+              <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  async function setupBoxChatAndLoadMessages(boxId) {
+    cleanupBoxRealtimeChat();
+    const client = ensureSupabaseReady();
+
+    const { data } = await client
+      .from('v2_box_messages')
+      .select('id, box_id, user_id, content, created_at, v2_profiles(id, username, avatar_url)')
+      .eq('box_id', boxId)
+      .order('created_at', { ascending: true })
+      .limit(120);
+
+    boxChatMessages = (data || []).map((row) => ({
+      id: row.id,
+      box_id: row.box_id,
+      user_id: row.user_id,
+      content: row.content,
+      created_at: row.created_at,
+      profile: Array.isArray(row.v2_profiles) ? row.v2_profiles[0] : row.v2_profiles
+    }));
+
+    renderChatMessages();
+
+    activeChatChannel = client
+      .channel(`v2-box-chat-${boxId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'v2_box_messages', filter: `box_id=eq.${boxId}` },
+        async (payload) => {
+          const incoming = payload.new;
+          if (!incoming || boxChatMessages.some((m) => m.id === incoming.id)) return;
+
+          let senderProfile = allBoxMembers.find((m) => m.user_id === incoming.user_id)?.profile;
+          if (!senderProfile) {
+            const { data: prof } = await client
+              .from('v2_profiles')
+              .select('id, username, avatar_url')
+              .eq('id', incoming.user_id)
+              .maybeSingle();
+            senderProfile = prof || { username: 'Chef', avatar_url: null };
+          }
+
+          boxChatMessages.push({
+            ...incoming,
+            profile: senderProfile
+          });
+          renderChatMessages();
+        }
+      )
+      .subscribe();
+  }
+
+  // =========================================================================
+  // #16 SINGLE BOX MEMBERS + SINGLE ADMIN ASSIGNMENT (`v2_assign_box_admin`)
+  // =========================================================================
+  function renderSingleBoxMembers() {
+    const listEl = document.getElementById('box-members-list');
+    if (!listEl || !activeBoxId) return;
+
+    const members = allBoxMembers
+      .filter((m) => m.box_id === activeBoxId)
+      .sort((a, b) => (a.role === 'admin' ? -1 : b.role === 'admin' ? 1 : 0));
+
+    const amIAdmin = myRoleByBoxId.get(activeBoxId) === 'admin';
+    document.getElementById('single-box-role').textContent = amIAdmin ? '👑 ADMIN' : 'MEMBER';
+
+    listEl.innerHTML = members
+      .map((m) => {
+        const username = m.profile?.username || 'Chef';
+        const avatarUrl = m.profile?.avatar_url || null;
+        const isTargetAdmin = m.role === 'admin';
+
+        return `
+          <div class="member-row">
+            <div class="member-info clickable-user" data-user-card="${escapeHtml(m.user_id)}">
+              ${renderAvatarMarkup(username, avatarUrl)}
+              <div>
+                <strong>${escapeHtml(username)}</strong>
+                <span style="display:block;font-size:11.5px;color:var(--text-muted);">
+                  ${m.profile?.rizz ? escapeHtml(m.profile.rizz.slice(0, 60)) : 'Tap to view Rizz card'}
+                </span>
+              </div>
+            </div>
+            <div class="member-actions">
+              <span class="role-pill">${isTargetAdmin ? '👑 ADMIN' : 'MEMBER'}</span>
+              ${
+                amIAdmin && !isTargetAdmin
+                  ? `<button type="button" class="post-action" data-make-admin="${escapeHtml(m.user_id)}" data-member-name="${escapeHtml(username)}">Make Admin</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  // =========================================================================
+  // #16 FLOATING BLURRED PROFILE CARD (RIZZ + DISCORD-STYLE MUTUALS + INVITE)
+  // =========================================================================
+  async function openUserProfileCard(targetUserId) {
+    if (!targetUserId) return;
+    const dialog = document.getElementById('profile-card-dialog');
+    if (!dialog) return;
+
+    profileModalTargetUserId = targetUserId;
+    const client = ensureSupabaseReady();
+
+    const { data: profile, error } = await client
+      .from('v2_profiles')
+      .select('id, username, avatar_url, rizz, created_at')
+      .eq('id', targetUserId)
+      .maybeSingle();
+
+    if (error || !profile) {
+      showToast('Could not load chef profile.');
+      return;
+    }
+
+    renderAvatarElement(document.getElementById('profile-modal-avatar'), profile.username, profile.avatar_url);
+    document.getElementById('profile-modal-name').textContent = profile.username;
+
+    const joinedDate = new Date(profile.created_at);
+    document.getElementById('profile-modal-joined').textContent = !Number.isNaN(joinedDate.getTime())
+      ? `Chef since ${joinedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`
+      : 'Alur Baksho Chef';
+
+    document.getElementById('profile-modal-rizz').textContent =
+      profile.rizz && profile.rizz.trim()
+        ? profile.rizz
+        : 'Still cooking up their rizz...';
+
+    const mutualWrap = document.getElementById('profile-modal-mutual-wrap');
+    const mutualLabel = document.getElementById('profile-modal-mutual-label');
+    const mutualList = document.getElementById('profile-modal-mutual-list');
+    const inviteRow = document.getElementById('profile-modal-invite-row');
+    const selfRow = document.getElementById('profile-modal-self-row');
+    const inviteSelect = document.getElementById('profile-invite-box-select');
+    const inviteBtn = document.getElementById('profile-invite-send-btn');
+
+    if (targetUserId === currentUser.id) {
+      mutualWrap.hidden = true;
+      inviteRow.hidden = true;
+      selfRow.hidden = false;
+    } else {
+      selfRow.hidden = true;
+      mutualWrap.hidden = false;
+
+      // Compute Mutual Friends (Box-mates in common) + Mutual Boxes (#16 Discord-style max 3 shown + "+N more mutual")
+      const targetBoxIds = new Set(
+        allBoxMembers.filter((m) => m.user_id === targetUserId).map((m) => m.box_id)
+      );
+      const targetFriendProfiles = new Map();
+      allBoxMembers.forEach((m) => {
+        if (targetBoxIds.has(m.box_id) && m.user_id !== targetUserId && m.user_id !== currentUser.id) {
+          if (friendUserIds.has(m.user_id) && m.profile) {
+            targetFriendProfiles.set(m.user_id, m.profile);
+          }
+        }
+      });
+
+      const sharedBoxes = Array.from(myBoxIds)
+        .filter((bId) => targetBoxIds.has(bId))
+        .map((bId) => allBoxesById.get(bId))
+        .filter(Boolean);
+
+      const mutualFriendEntries = Array.from(targetFriendProfiles.values()).map((p) => ({
+        icon: '👤',
+        label: p.username
+      }));
+      const mutualBoxEntries = sharedBoxes.map((b) => ({
+        icon: b.accent_emoji || '🥔',
+        label: b.name
+      }));
+
+      // Prioritize mutual friends first, then shared boxes
+      const combinedMutuals = [...mutualFriendEntries, ...mutualBoxEntries];
+      mutualLabel.textContent = `MUTUAL FRIENDS & BOXES (${combinedMutuals.length})`;
+
+      if (combinedMutuals.length === 0) {
+        mutualList.innerHTML = `<span style="font-size:12px;color:var(--text-faint);">No mutual friends or boxes yet — invite them below!</span>`;
+      } else {
+        const shown = combinedMutuals.slice(0, 3);
+        const hiddenCount = combinedMutuals.length - 3;
+        mutualList.innerHTML =
+          shown
+            .map(
+              (item) => `<span class="mutual-pill"><span>${escapeHtml(item.icon)}</span><span>${escapeHtml(item.label)}</span></span>`
+            )
+            .join('') +
+          (hiddenCount > 0
+            ? `<span class="mutual-pill mutual-more-pill">+${hiddenCount} more mutual</span>`
+            : '');
+      }
+
+      // Populate Boxes where currentUser is a member and targetUser is NOT yet a member
+      const invitableBoxes = Array.from(myBoxIds)
+        .filter((bId) => !targetBoxIds.has(bId))
+        .map((bId) => allBoxesById.get(bId))
+        .filter(Boolean);
+
+      if (invitableBoxes.length === 0) {
+        inviteRow.hidden = false;
+        inviteSelect.innerHTML = myBoxIds.size === 0
+          ? `<option value="">Create a Box first to invite chefs</option>`
+          : `<option value="">Already in all your Boxes!</option>`;
+        inviteBtn.disabled = true;
+      } else {
+        inviteRow.hidden = false;
+        inviteBtn.disabled = false;
+        inviteSelect.innerHTML = invitableBoxes
+          .map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.accent_emoji || '🥔')} ${escapeHtml(b.name)}</option>`)
+          .join('');
+      }
+    }
+
+    if (!dialog.open) dialog.showModal();
+  }
+
+  // =========================================================================
+  // INVITE USER TO BOX & RESPOND TO INVITES
+  // =========================================================================
+  async function sendBoxInvite(targetUserId, targetUsername, boxId) {
+    if (!targetUserId || !boxId) {
+      showToast('Select a Box first.');
+      return;
+    }
+    if (targetUserId === currentUser.id) return;
+
+    const alreadyMember = allBoxMembers.some((m) => m.box_id === boxId && m.user_id === targetUserId);
+    if (alreadyMember) {
+      showToast(`${targetUsername} is already a member of this Box.`);
+      return;
+    }
+
+    const client = ensureSupabaseReady();
+    const box = allBoxesById.get(boxId);
+
+    const { data: inviteRow, error } = await client
+      .from('v2_box_invites')
+      .upsert(
+        {
+          box_id: boxId,
+          inviter_id: currentUser.id,
+          invitee_id: targetUserId,
+          status: 'pending'
+        },
+        { onConflict: 'box_id,invitee_id' }
+      )
+      .select('id')
+      .single();
+
+    if (error) {
+      showToast(error.message || 'Could not send Box invite.');
+      return;
+    }
+
+    await client.from('v2_notifications').insert({
+      recipient_id: targetUserId,
+      actor_id: currentUser.id,
+      type: 'box_invite',
+      box_id: boxId,
+      invite_id: inviteRow.id,
+      summary: `${currentUser.username} invited you to join "${box?.name || 'a Baksho'}"`
+    });
+
+    showToast(`Invited ${targetUsername} to ${box?.name || 'Box'}!`);
+  }
+
+  async function respondToInvite(inviteId, boxId, inviterId, accept) {
+    const client = ensureSupabaseReady();
+
+    if (accept) {
+      const { error: updErr } = await client
+        .from('v2_box_invites')
+        .update({ status: 'accepted' })
+        .eq('id', inviteId);
+
+      if (updErr) {
+        showToast(updErr.message || 'Could not accept invitation.');
+        return;
+      }
+
+      const { error: joinErr } = await client
+        .from('v2_box_members')
+        .upsert({ box_id: boxId, user_id: currentUser.id, role: 'member' }, { onConflict: 'box_id,user_id' });
+
+      if (joinErr) {
+        showToast(joinErr.message || 'Could not join Box.');
+        return;
+      }
+
+      await client
+        .from('v2_notifications')
+        .update({ is_read: true })
+        .eq('invite_id', inviteId)
+        .eq('recipient_id', currentUser.id);
+
+      const box = allBoxesById.get(boxId);
+      if (inviterId && inviterId !== currentUser.id) {
+        await client.from('v2_notifications').insert({
+          recipient_id: inviterId,
+          actor_id: currentUser.id,
+          type: 'box_accept',
+          box_id: boxId,
+          summary: `${currentUser.username} joined "${box?.name || 'your Box'}"!`
+        });
+      }
+
+      await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+      showToast(`Joined ${box?.name || 'Box'}!`);
+      await openSingleBox(boxId, 'stories');
+    } else {
+      await client.from('v2_box_invites').update({ status: 'declined' }).eq('id', inviteId);
+      await client
+        .from('v2_notifications')
+        .update({ is_read: true })
+        .eq('invite_id', inviteId)
+        .eq('recipient_id', currentUser.id);
+
+      await loadSocialGraphAndNotifications();
+      if (activeMainView === 'notifications') renderNotificationsView();
+      if (activeMainView === 'boxes') renderBoxesHub();
+      showToast('Invitation declined.');
+    }
+  }
+
+  // =========================================================================
+  // #4 NOTIFICATIONS VIEW & REALTIME LISTENER
+  // =========================================================================
+  function renderNotificationsView() {
+    const listEl = document.getElementById('notifications-list');
+    if (!listEl) return;
+
+    if (!notifications.length) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size:30px;">🔔</div>
+          <h3>All caught up</h3>
+          <p>Reactions, replies, and Box invitations will appear right here.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const pendingInviteIds = new Set(pendingInvites.map((i) => i.id));
+
+    listEl.innerHTML = notifications
+      .map((n) => {
+        const isPendingBoxInvite = n.type === 'box_invite' && n.invite_id && pendingInviteIds.has(n.invite_id);
+        const iconMap = {
+          reaction: '🔥',
+          comment: '💬',
+          reply: '↩️',
+          box_invite: '📦',
+          box_accept: '🎉',
+          box_admin: '👑'
+        };
+        const icon = iconMap[n.type] || '🥔';
+
+        return `
+          <div class="notif-card ${n.is_read ? '' : 'unread'}" data-notif-id="${escapeHtml(n.id)}">
+            <div class="notif-main">
+              <span class="box-emoji-badge" style="width:38px;height:38px;font-size:18px;">${icon}</span>
+              <div class="notif-text">
+                <p>${escapeHtml(n.summary)}</p>
+                <span>${escapeHtml(calculateTimeDifference(n.created_at))}</span>
+              </div>
+            </div>
+            <div class="notif-actions">
+              ${
+                isPendingBoxInvite
+                  ? `<button type="button" class="button button-dark" style="min-height:34px;padding:0 12px;" data-accept-invite="${escapeHtml(n.invite_id)}" data-invite-box="${escapeHtml(n.box_id || '')}" data-inviter="${escapeHtml(n.actor_id || '')}">Accept</button>
+                     <button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-decline-invite="${escapeHtml(n.invite_id)}">Decline</button>`
+                  : n.box_id && myBoxIds.has(n.box_id)
+                  ? `<button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-open-box="${escapeHtml(n.box_id)}">Open Box</button>`
+                  : n.post_id
+                  ? `<button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-jump-post="${escapeHtml(n.post_id)}">View Story</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function setupNotificationsRealtime() {
+    if (!supabaseClient) return;
+    notifChannel = supabaseClient
+      .channel(`v2-notifs-${currentUser.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'v2_notifications', filter: `recipient_id=eq.${currentUser.id}` },
+        async () => {
+          await loadSocialGraphAndNotifications();
+          if (activeMainView === 'notifications') renderNotificationsView();
+          if (activeMainView === 'boxes') renderBoxesHub();
+        }
+      )
+      .subscribe();
+  }
+
+  // =========================================================================
+  // COMPOSER & IMAGE PREVIEW BINDINGS (HOME + BOX + EDIT POST)
+  // =========================================================================
+  function bindMediaInput(fileInputId, previewBoxId, previewImgId, removeBtnId, statusId, getUrlRef, setUrlRef) {
+    const fileInput = document.getElementById(fileInputId);
+    const previewBox = document.getElementById(previewBoxId);
+    const previewImg = document.getElementById(previewImgId);
+    const removeBtn = document.getElementById(removeBtnId);
+    const statusEl = document.getElementById(statusId);
+
+    function clear() {
+      const prev = getUrlRef();
+      if (prev) URL.revokeObjectURL(prev);
+      setUrlRef(null);
+      if (fileInput) fileInput.value = '';
+      if (previewBox) previewBox.hidden = true;
+      if (previewImg) previewImg.removeAttribute('src');
+      if (statusEl) statusEl.textContent = '';
+    }
+
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) {
+        clear();
+        return;
+      }
+      try {
+        validateImageFile(file);
+        const prev = getUrlRef();
+        if (prev) URL.revokeObjectURL(prev);
+        const nextUrl = URL.createObjectURL(file);
+        setUrlRef(nextUrl);
+        previewImg.src = nextUrl;
+        previewBox.hidden = false;
+        if (statusEl) statusEl.textContent = file.name;
+      } catch (err) {
+        clear();
+        showToast(err.message);
+      }
+    });
+
+    removeBtn?.addEventListener('click', clear);
+    return clear;
+  }
+
+  const clearHomeMedia = bindMediaInput(
+    'post-image-file',
+    'composer-media-preview',
+    'composer-preview-img',
+    'composer-preview-remove',
+    'composer-file-status',
+    () => homePreviewObjectUrl,
+    (v) => { homePreviewObjectUrl = v; }
+  );
+
+  const clearBoxMedia = bindMediaInput(
+    'box-post-image-file',
+    'box-media-preview',
+    'box-preview-img',
+    'box-preview-remove',
+    'box-file-status',
+    () => boxPreviewObjectUrl,
+    (v) => { boxPreviewObjectUrl = v; }
+  );
+
+  // Character counter on Home composer
+  const postContentInput = document.getElementById('post-content');
+  const charCounter = document.getElementById('char-counter');
+  postContentInput?.addEventListener('input', () => {
+    if (charCounter) charCounter.textContent = `${postContentInput.value.length} / 5000`;
+  });
+
+  // Preset emoji buttons
+  document.addEventListener('click', (event) => {
+    const presetBtn = event.target.closest('[data-emoji-target]');
+    if (presetBtn) {
+      const input = document.getElementById(presetBtn.dataset.emojiTarget);
+      const em = presetBtn.dataset.emoji;
+      if (input && em && !input.value.includes(em)) {
+        input.value = `${input.value.trim()} ${em}`.trim();
+      }
+    }
+
+    const boxPreset = event.target.closest('[data-box-icon-preset]');
+    if (boxPreset) {
+      const boxEmojiInput = document.getElementById('box-emoji-input');
+      if (boxEmojiInput) boxEmojiInput.value = boxPreset.dataset.boxIconPreset;
+    }
+  });
+
+  // Submit Global Home Potato (#7 & #2)
+  document.getElementById('create-post-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('composer-error');
+    const submitBtn = document.getElementById('post-submit-btn');
+    const submitText = submitBtn?.querySelector('span');
+    errEl.hidden = true;
+
+    const content = postContentInput.value.trim();
+    const customEmojis = parseCustomEmojis(document.getElementById('post-custom-emojis').value);
+    const file = document.getElementById('post-image-file')?.files?.[0] || null;
+
+    if (!content) {
+      errEl.textContent = 'Cook a few words before serving your potato!';
+      errEl.hidden = false;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    if (submitText) submitText.textContent = file ? 'Uploading...' : 'Cooking...';
+
+    try {
+      const client = ensureSupabaseReady();
+      let imageUrl = null;
+      if (file) {
+        imageUrl = await uploadImageToBaksho(file, currentUser.id, 'potato');
+      }
+
+      const { error } = await client.from('v2_posts').insert({
+        user_id: currentUser.id,
+        box_id: null,
+        content,
+        image_url: imageUrl,
+        custom_emojis: customEmojis
+      });
+
+      if (error) throw new Error(error.message);
+
+      postContentInput.value = '';
+      document.getElementById('post-custom-emojis').value = '';
+      if (charCounter) charCounter.textContent = '0 / 5000';
+      clearHomeMedia();
+
+      await loadAllPosts();
+      renderHomeFeed();
+      showToast('Fresh potato cooked on Global Home!');
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not cook potato.';
+      errEl.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+      if (submitText) submitText.textContent = 'Cook your potato';
+    }
+  });
+
+  // Submit Box-Only Potato (#13)
+  document.getElementById('box-post-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeBoxId) return;
+
+    const contentEl = document.getElementById('box-post-content');
+    const customEl = document.getElementById('box-post-custom-emojis');
+    const errEl = document.getElementById('box-composer-error');
+    const submitBtn = document.getElementById('box-post-submit-btn');
+    errEl.hidden = true;
+
+    const content = contentEl.value.trim();
+    const customEmojis = parseCustomEmojis(customEl.value);
+    const file = document.getElementById('box-post-image-file')?.files?.[0] || null;
+
+    if (!content) {
+      errEl.textContent = 'Write something for your Box crew first.';
+      errEl.hidden = false;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      let imageUrl = null;
+      if (file) {
+        imageUrl = await uploadImageToBaksho(file, currentUser.id, 'box-potato');
+      }
+
+      const { error } = await client.from('v2_posts').insert({
+        user_id: currentUser.id,
+        box_id: activeBoxId,
+        content,
+        image_url: imageUrl,
+        custom_emojis: customEmojis
+      });
+
+      if (error) throw new Error(error.message);
+
+      contentEl.value = '';
+      customEl.value = '';
+      clearBoxMedia();
+
+      await loadAllPosts();
+      renderSingleBoxStories();
+      showToast('Cooked inside this Box!');
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not post to Box.';
+      errEl.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  // Send Realtime Box Chat Message (#16)
+  document.getElementById('box-chat-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeBoxId) return;
+    const input = document.getElementById('box-chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    const client = ensureSupabaseReady();
+    const { data, error } = await client
+      .from('v2_box_messages')
+      .insert({
+        box_id: activeBoxId,
+        user_id: currentUser.id,
+        content: text
+      })
+      .select('id, box_id, user_id, content, created_at')
+      .single();
+
+    if (error) {
+      showToast(error.message || 'Could not send chat message.');
+      input.value = text;
+      return;
+    }
+
+    if (data && !boxChatMessages.some((m) => m.id === data.id)) {
+      boxChatMessages.push({
+        ...data,
+        profile: {
+          id: currentUser.id,
+          username: currentUser.username,
+          avatar_url: currentUser.userImageUrl
+        }
+      });
+      renderChatMessages();
+    }
+  });
+
+  // =========================================================================
+  // CREATE BOX, EDIT PROFILE & RIZZ, USERNAME SEARCH, & EDIT POST MODALS
+  // =========================================================================
+  // Close any dialog via [data-close-dialog] or backdrop click
+  document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dlg = document.getElementById(btn.dataset.closeDialog);
+      if (dlg?.open) dlg.close();
+    });
+  });
+
+  document.querySelectorAll('dialog.app-dialog').forEach((dlg) => {
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  });
+
+  // Create Box Modal (#5)
+  const createBoxDialog = document.getElementById('create-box-dialog');
+  function openCreateBoxModal() {
+    document.getElementById('create-box-error').hidden = true;
+    createBoxDialog?.showModal();
+  }
+
+  document.getElementById('open-create-box-btn')?.addEventListener('click', openCreateBoxModal);
+
+  document.getElementById('create-box-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('box-name-input').value.trim();
+    const accentEmoji = document.getElementById('box-emoji-input').value.trim() || '🥔';
+    const description = document.getElementById('box-desc-input').value.trim();
+    const errEl = document.getElementById('create-box-error');
+    const submitBtn = document.getElementById('create-box-submit-btn');
+    errEl.hidden = true;
+
+    if (name.length < 2) {
+      errEl.textContent = 'Box name must be at least 2 characters.';
+      errEl.hidden = false;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      const { data: newBox, error: boxErr } = await client
+        .from('v2_boxes')
+        .insert({
+          name,
+          description,
+          accent_emoji: accentEmoji,
+          created_by: currentUser.id
+        })
+        .select('id, name, description, accent_emoji, created_by, created_at')
+        .single();
+
+      if (boxErr) throw new Error(boxErr.message);
+
+      // Creator becomes the single initial Admin (#16)
+      const { error: memErr } = await client.from('v2_box_members').insert({
+        box_id: newBox.id,
+        user_id: currentUser.id,
+        role: 'admin'
+      });
+
+      if (memErr) throw new Error(memErr.message);
+
+      document.getElementById('create-box-form').reset();
+      document.getElementById('box-emoji-input').value = '🥔';
+      createBoxDialog.close();
+
+      await loadSocialGraphAndNotifications();
+      showToast(`Created Box "${newBox.name}"!`);
+      await openSingleBox(newBox.id, 'stories');
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not create Box.';
+      errEl.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  // Edit Profile & Rizz Modal (#6 & #16)
+  const editProfileDialog = document.getElementById('edit-profile-dialog');
+  const editAvatarInput = document.getElementById('edit-profile-avatar-file');
+  const editAvatarPreview = document.getElementById('edit-profile-avatar-preview');
+  const editAvatarStatus = document.getElementById('edit-profile-file-status');
+
+  function openEditProfileModal() {
+    const mobileSheet = document.getElementById('mobile-profile-dialog');
+    if (mobileSheet?.open) mobileSheet.close();
+    const profCard = document.getElementById('profile-card-dialog');
+    if (profCard?.open) profCard.close();
+
+    document.getElementById('edit-profile-username').value = currentUser.username || '';
+    document.getElementById('edit-profile-rizz').value = currentUser.rizz || '';
+    document.getElementById('edit-profile-error').hidden = true;
+    if (editAvatarInput) editAvatarInput.value = '';
+    if (editAvatarStatus) editAvatarStatus.textContent = 'Keep current photo';
+    if (editAvatarPreview) editAvatarPreview.hidden = true;
+    editProfileDialog?.showModal();
+  }
+
+  editAvatarInput?.addEventListener('change', () => {
+    const file = editAvatarInput.files?.[0];
+    if (!file) return;
+    try {
+      validateImageFile(file);
+      if (profileEditPreviewUrl) URL.revokeObjectURL(profileEditPreviewUrl);
+      profileEditPreviewUrl = URL.createObjectURL(file);
+      editAvatarPreview.src = profileEditPreviewUrl;
+      editAvatarPreview.hidden = false;
+      editAvatarStatus.textContent = file.name;
+    } catch (err) {
+      editAvatarInput.value = '';
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('edit-profile-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('edit-profile-username').value.trim();
+    const rizz = document.getElementById('edit-profile-rizz').value.trim().slice(0, 280);
+    const file = editAvatarInput?.files?.[0] || null;
+    const errEl = document.getElementById('edit-profile-error');
+    const saveBtn = document.getElementById('edit-profile-save-btn');
+    errEl.hidden = true;
+
+    if (username.length < 2) {
+      errEl.textContent = 'Username must be at least 2 characters.';
+      errEl.hidden = false;
+      return;
+    }
+
+    saveBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      let avatarUrl = currentUser.userImageUrl || null;
+      if (file) {
+        avatarUrl = await uploadImageToBaksho(file, currentUser.id, 'avatar');
+      }
+
+      const { error } = await client
+        .from('v2_profiles')
+        .update({ username, rizz, avatar_url: avatarUrl })
+        .eq('id', currentUser.id);
+
+      if (error) throw new Error(error.message);
+
+      currentUser.username = username;
+      currentUser.rizz = rizz;
+      currentUser.userImageUrl = avatarUrl;
+      setStoredUser(currentUser);
+      populateUserChrome(currentUser);
+
+      editProfileDialog.close();
+      await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+      rerenderActiveFeeds();
+      showToast('Chef profile & Rizz updated!');
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not update profile.';
+      errEl.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  // Username Search Modal & Box Member Inline Search (#16)
+  const userSearchDialog = document.getElementById('user-search-dialog');
+  const globalSearchInput = document.getElementById('global-user-search-input');
+  const globalInviteSelect = document.getElementById('global-invite-box-select');
+  const globalSearchResults = document.getElementById('global-user-search-results');
+
+  function openGlobalUserSearchModal() {
+    const myBoxes = Array.from(myBoxIds).map((id) => allBoxesById.get(id)).filter(Boolean);
+    if (myBoxes.length === 0) {
+      globalInviteSelect.innerHTML = `<option value="">(Create a Box first to send invites)</option>`;
+    } else {
+      globalInviteSelect.innerHTML = myBoxes
+        .map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.accent_emoji || '🥔')} ${escapeHtml(b.name)}</option>`)
+        .join('');
+    }
+    globalSearchInput.value = '';
+    runUserSearch('', globalSearchResults, () => globalInviteSelect.value);
+    userSearchDialog?.showModal();
+    setTimeout(() => globalSearchInput.focus(), 60);
+  }
+
+  let searchDebounce = null;
+  async function runUserSearch(queryText, resultsContainer, getBoxIdFn) {
+    const client = ensureSupabaseReady();
+    const q = String(queryText || '').trim();
+
+    let req = client
+      .from('v2_profiles')
+      .select('id, username, avatar_url, rizz')
+      .neq('id', currentUser.id)
+      .order('username', { ascending: true })
+      .limit(15);
+
+    if (q) {
+      req = req.ilike('username', `%${q}%`);
+    }
+
+    const { data, error } = await req;
+    if (error) {
+      resultsContainer.innerHTML = `<p style="color:var(--danger-text);font-size:12.5px;">${escapeHtml(error.message)}</p>`;
+      return;
+    }
+
+    if (!data?.length) {
+      resultsContainer.innerHTML = `<p style="color:var(--text-faint);font-size:12.5px;margin:6px 0;">No chefs found matching "${escapeHtml(q)}".</p>`;
+      return;
+    }
+
+    const targetBoxId = getBoxIdFn();
+    resultsContainer.innerHTML = data
+      .map((u) => {
+        const inTargetBox = targetBoxId && allBoxMembers.some((m) => m.box_id === targetBoxId && m.user_id === u.id);
+        return `
+          <div class="member-row">
+            <div class="member-info clickable-user" data-user-card="${escapeHtml(u.id)}">
+              ${renderAvatarMarkup(u.username, u.avatar_url, 'comment-avatar')}
+              <div>
+                <strong>${escapeHtml(u.username)}</strong>
+                <span style="display:block;font-size:11px;color:var(--text-muted);">
+                  ${u.rizz ? escapeHtml(u.rizz.slice(0, 52)) : 'Tap to view Rizz card'}
+                </span>
+              </div>
+            </div>
+            <div class="member-actions">
+              ${
+                !targetBoxId
+                  ? `<button type="button" class="post-action" data-user-card="${escapeHtml(u.id)}">View Card</button>`
+                  : inTargetBox
+                  ? `<span class="role-pill">IN BOX</span>`
+                  : `<button type="button" class="button button-dark" style="min-height:32px;padding:0 11px;font-size:11.5px;" data-direct-invite="${escapeHtml(u.id)}" data-invite-username="${escapeHtml(u.username)}" data-target-box="${escapeHtml(targetBoxId)}">Invite</button>`
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  globalSearchInput?.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      runUserSearch(globalSearchInput.value, globalSearchResults, () => globalInviteSelect.value);
+    }, 180);
+  });
+
+  globalInviteSelect?.addEventListener('change', () => {
+    runUserSearch(globalSearchInput.value, globalSearchResults, () => globalInviteSelect.value);
+  });
+
+  const boxMemberSearchInput = document.getElementById('box-member-search-input');
+  const boxMemberSearchResults = document.getElementById('box-member-search-results');
+  boxMemberSearchInput?.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      if (!boxMemberSearchInput.value.trim()) {
+        boxMemberSearchResults.innerHTML = '';
+        return;
+      }
+      runUserSearch(boxMemberSearchInput.value, boxMemberSearchResults, () => activeBoxId);
+    }, 180);
+  });
+
+  // Edit Post Modal
+  const editPostDialog = document.getElementById('edit-post-dialog');
+  const editPostFileInput = document.getElementById('edit-post-image-file');
+  const editPreviewBox = document.getElementById('edit-media-preview');
+  const editPreviewImg = document.getElementById('edit-preview-img');
+
+  function openEditPostModal(postId) {
+    const post = allPosts.find((p) => p.id === postId);
+    if (!post) return;
+    editingPostId = post.id;
+    editRemoveCurrentImage = false;
+    document.getElementById('edit-post-content').value = post.content;
+    document.getElementById('edit-post-custom-emojis').value = (post.custom_emojis || []).join(' ');
+    document.getElementById('edit-post-error').hidden = true;
+    if (editPostFileInput) editPostFileInput.value = '';
+    document.getElementById('edit-file-status').textContent = 'JPG, PNG, WebP or GIF';
+
+    if (post.image_url) {
+      editPreviewImg.src = post.image_url;
+      editPreviewBox.hidden = false;
+    } else {
+      editPreviewBox.hidden = true;
+    }
+    editPostDialog?.showModal();
+  }
+
+  editPostFileInput?.addEventListener('change', () => {
+    const file = editPostFileInput.files?.[0];
+    if (!file) return;
+    try {
+      validateImageFile(file);
+      if (editPreviewObjectUrl) URL.revokeObjectURL(editPreviewObjectUrl);
+      editPreviewObjectUrl = URL.createObjectURL(file);
+      editPreviewImg.src = editPreviewObjectUrl;
+      editPreviewBox.hidden = false;
+      editRemoveCurrentImage = false;
+      document.getElementById('edit-file-status').textContent = file.name;
+    } catch (err) {
+      editPostFileInput.value = '';
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('edit-preview-remove')?.addEventListener('click', () => {
+    editRemoveCurrentImage = true;
+    if (editPostFileInput) editPostFileInput.value = '';
+    editPreviewBox.hidden = true;
+    document.getElementById('edit-file-status').textContent = 'Photo removed';
+  });
+
+  document.getElementById('edit-post-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingPostId) return;
+    const post = allPosts.find((p) => p.id === editingPostId);
+    if (!post) return;
+
+    const content = document.getElementById('edit-post-content').value.trim();
+    const customEmojis = parseCustomEmojis(document.getElementById('edit-post-custom-emojis').value);
+    const newFile = editPostFileInput?.files?.[0] || null;
+    const errEl = document.getElementById('edit-post-error');
+    const saveBtn = document.getElementById('edit-save-btn');
+    errEl.hidden = true;
+
+    if (!content) {
+      errEl.textContent = 'Story cannot be empty.';
+      errEl.hidden = false;
+      return;
+    }
+
+    saveBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      let nextImageUrl = editRemoveCurrentImage ? null : post.image_url;
+      if (newFile) {
+        nextImageUrl = await uploadImageToBaksho(newFile, currentUser.id, 'potato');
+      }
+
+      const { error } = await client
+        .from('v2_posts')
+        .update({ content, image_url: nextImageUrl, custom_emojis: customEmojis })
+        .eq('id', editingPostId)
+        .eq('user_id', currentUser.id);
+
+      if (error) throw new Error(error.message);
+
+      editPostDialog.close();
+      await loadAllPosts();
+      rerenderActiveFeeds();
+      showToast('Potato story updated!');
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not update story.';
+      errEl.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  function rerenderActiveFeeds() {
+    if (activeMainView === 'home') renderHomeFeed();
+    if (activeMainView === 'single-box' && activeBoxSubtab === 'stories') renderSingleBoxStories();
+  }
+
+  // =========================================================================
+  // GLOBAL EVENT DELEGATION (REACTIONS, COMMENTS, SHARE, SAVE, PROFILE, ADMIN)
+  // =========================================================================
+  // Sidebar navigation clicks
+  document.querySelectorAll('.side-nav-item[data-nav]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nav = btn.dataset.nav;
+      if (nav === 'home') switchMainView('home', { filter: 'all' });
+      else if (nav === 'saved') switchMainView('home', { filter: 'saved' });
+      else if (nav === 'mine') switchMainView('home', { filter: 'mine' });
+      else if (nav === 'boxes') switchMainView('boxes', { hubFilter: 'all' });
+      else if (nav === 'notifications') {
+        switchMainView('notifications');
+        // Mark unread non-invite notifications read subtly
+        const unreadIds = notifications.filter((n) => !n.is_read && n.type !== 'box_invite').map((n) => n.id);
+        if (unreadIds.length && supabaseClient) {
+          await supabaseClient.from('v2_notifications').update({ is_read: true }).in('id', unreadIds);
+          notifications.forEach((n) => {
+            if (unreadIds.includes(n.id)) n.is_read = true;
+          });
+          updateNotificationBadge();
+        }
+      }
+    });
+  });
+
+  // Cook CTA buttons (Desktop & Mobile #7)
+  function triggerCookComposer() {
+    if (activeMainView === 'single-box') {
+      setSingleBoxSubtab('stories');
+      const boxTextarea = document.getElementById('box-post-content');
+      boxTextarea?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => boxTextarea?.focus(), 200);
+    } else {
+      switchMainView('home', { filter: 'all' });
+      setTimeout(() => postContentInput?.focus(), 200);
+    }
+  }
+  document.getElementById('sidebar-cook-btn')?.addEventListener('click', triggerCookComposer);
+  document.getElementById('mobile-cook-btn')?.addEventListener('click', triggerCookComposer);
+
+  // Mobile Profile Sheet (#6) & Topbar/Sidebar Profile Buttons
+  document.getElementById('mobile-profile-btn')?.addEventListener('click', () => {
+    document.getElementById('mobile-profile-dialog')?.showModal();
+  });
+  document.getElementById('sheet-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
+  document.getElementById('sidebar-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
+  document.getElementById('rail-edit-profile-btn')?.addEventListener('click', openEditProfileModal);
+  document.getElementById('profile-modal-edit-self-btn')?.addEventListener('click', openEditProfileModal);
+
+  document.getElementById('sheet-saved-posts-btn')?.addEventListener('click', () => {
+    document.getElementById('mobile-profile-dialog')?.close();
+    switchMainView('home', { filter: 'saved' });
+  });
+  document.getElementById('sheet-my-posts-btn')?.addEventListener('click', () => {
+    document.getElementById('mobile-profile-dialog')?.close();
+    switchMainView('home', { filter: 'mine' });
+  });
+
+  document.getElementById('topbar-avatar')?.addEventListener('click', () => openUserProfileCard(currentUser.id));
+  document.getElementById('rail-avatar')?.addEventListener('click', () => openUserProfileCard(currentUser.id));
+  document.getElementById('open-search-btn')?.addEventListener('click', openGlobalUserSearchModal);
+  document.getElementById('boxes-invite-user-btn')?.addEventListener('click', openGlobalUserSearchModal);
+
+  // Sort pills on Home (#13)
+  document.querySelectorAll('[data-sort]').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      homeSortMode = pill.dataset.sort;
+      document.querySelectorAll('[data-sort]').forEach((p) => p.classList.toggle('active', p === pill));
+      feedModeHeading.textContent =
+        homeSortMode === 'algo' ? 'Box-Mates & Top Roasted Stories' : 'Latest Global Stories';
+      renderHomeFeed();
+    });
+  });
+
+  // Recent Boxes jump button on Home (#5)
+  document.getElementById('yt-recent-boxes-btn')?.addEventListener('click', () => {
+    switchMainView('boxes', { hubFilter: 'recent' });
+  });
+
+  // Boxes Hub filter pills
+  document.querySelectorAll('[data-box-hub-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      boxHubFilter = btn.dataset.boxHubFilter;
+      renderBoxesHub();
+    });
+  });
+
+  // Single Box subtabs & Back button & Leave Box
+  document.getElementById('back-to-boxes-btn')?.addEventListener('click', () => {
+    switchMainView('boxes', { hubFilter: 'all' });
+  });
+  document.querySelectorAll('[data-box-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setSingleBoxSubtab(btn.dataset.boxTab));
+  });
+
+  document.getElementById('leave-box-btn')?.addEventListener('click', async () => {
+    if (!activeBoxId) return;
+    const membersInBox = allBoxMembers.filter((m) => m.box_id === activeBoxId);
+    const amIAdmin = myRoleByBoxId.get(activeBoxId) === 'admin';
+    if (amIAdmin && membersInBox.length > 1) {
+      showToast('Assign another member as Admin before leaving this Box!');
+      return;
+    }
+    if (!window.confirm('Leave this Box?')) return;
+
+    const client = ensureSupabaseReady();
+    if (amIAdmin && membersInBox.length <= 1) {
+      await client.from('v2_boxes').delete().eq('id', activeBoxId);
+    } else {
+      await client.from('v2_box_members').delete().eq('box_id', activeBoxId).eq('user_id', currentUser.id);
+    }
+
+    await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+    switchMainView('boxes', { hubFilter: 'all' });
+    showToast('Left Box.');
+  });
+
+  // Mark all notifications read
+  document.getElementById('mark-all-read-btn')?.addEventListener('click', async () => {
+    const client = ensureSupabaseReady();
+    await client.from('v2_notifications').update({ is_read: true }).eq('recipient_id', currentUser.id);
+    notifications.forEach((n) => { n.is_read = true; });
+    updateNotificationBadge();
+    renderNotificationsView();
+    showToast('All notifications marked read.');
+  });
+
+  // Invite button inside Floating Profile Card (#16)
+  document.getElementById('profile-invite-send-btn')?.addEventListener('click', async () => {
+    const boxId = document.getElementById('profile-invite-box-select')?.value;
+    const name = document.getElementById('profile-modal-name')?.textContent || 'Chef';
+    if (!profileModalTargetUserId || !boxId) return;
+    await sendBoxInvite(profileModalTargetUserId, name, boxId);
+  });
+
+  // Facebook-style desktop hover reaction tray (plus click toggle for touch/mobile)
+  let hoverOpenTimer = null;
+  let hoverCloseTimer = null;
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const control = e.target.closest('.reaction-control');
+    if (!control) return;
+    clearTimeout(hoverCloseTimer);
+    const btn = control.querySelector('[data-open-tray]');
+    const pid = btn?.dataset.openTray;
+    if (!pid || openReactionTrayPostId === pid) return;
+    clearTimeout(hoverOpenTimer);
+    hoverOpenTimer = setTimeout(() => {
+      openReactionTrayPostId = pid;
+      document.querySelectorAll('.reaction-tray').forEach((tray) => {
+        tray.hidden = tray.dataset.trayFor !== pid;
+      });
+    }, 190);
+  });
+
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const control = e.target.closest('.reaction-control');
+    if (!control) return;
+    if (control.contains(e.relatedTarget)) return;
+    clearTimeout(hoverOpenTimer);
+    hoverCloseTimer = setTimeout(() => {
+      if (openReactionTrayPostId) {
+        openReactionTrayPostId = null;
+        document.querySelectorAll('.reaction-tray').forEach((tray) => { tray.hidden = true; });
+      }
+    }, 260);
+  });
+
+  // Delegated clicks across dynamic cards, trays, nested comments, invites, & user avatars
+  document.addEventListener('click', async (e) => {
+    // Close open reaction tray if clicking outside
+    if (openReactionTrayPostId && !e.target.closest('.reaction-control')) {
+      openReactionTrayPostId = null;
+      document.querySelectorAll('.reaction-tray').forEach((t) => { t.hidden = true; });
+    }
+
+    // YouTube Home chips
+    const chipAll = e.target.closest('[data-chip]');
+    if (chipAll) {
+      if (chipAll.dataset.chip === 'all') switchMainView('home', { filter: 'all' });
+      else if (chipAll.dataset.chip === 'new-box') openCreateBoxModal();
+      return;
+    }
+
+    const chipBox = e.target.closest('[data-chip-box]');
+    if (chipBox) {
+      await openSingleBox(chipBox.dataset.chipBox, 'stories');
+      return;
+    }
+
+    if (e.target.closest('[data-trigger-create-box]')) {
+      openCreateBoxModal();
+      return;
+    }
+
+    // Open a Box
+    const openBoxEl = e.target.closest('[data-open-box]');
+    if (openBoxEl) {
+      await openSingleBox(openBoxEl.dataset.openBox, 'stories');
+      return;
+    }
+
+    // Jump to a post from notifications
+    const jumpPostEl = e.target.closest('[data-jump-post]');
+    if (jumpPostEl) {
+      const pid = jumpPostEl.dataset.jumpPost;
+      const targetPost = allPosts.find((p) => p.id === pid);
+      if (targetPost?.box_id && myBoxIds.has(targetPost.box_id)) {
+        await openSingleBox(targetPost.box_id, 'stories');
+      } else {
+        switchMainView('home', { filter: 'all' });
+      }
+      setTimeout(() => {
+        const card = document.getElementById(`post-${pid}`);
+        if (card) {
+          card.classList.add('highlight-post');
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 120);
+      return;
+    }
+
+    // Open Floating Blurred Rizz Profile Card (#16)
+    const userCardTrigger = e.target.closest('[data-user-card]');
+    if (userCardTrigger) {
+      const uid = userCardTrigger.dataset.userCard;
+      if (uid) {
+        if (userSearchDialog?.open) userSearchDialog.close();
+        await openUserProfileCard(uid);
+      }
+      return;
+    }
+
+    // Direct invite button from search results
+    const directInvBtn = e.target.closest('[data-direct-invite]');
+    if (directInvBtn) {
+      await sendBoxInvite(
+        directInvBtn.dataset.directInvite,
+        directInvBtn.dataset.inviteUsername || 'Chef',
+        directInvBtn.dataset.targetBox
+      );
+      return;
+    }
+
+    // Accept / Decline Box Invite
+    const acceptBtn = e.target.closest('[data-accept-invite]');
+    if (acceptBtn) {
+      await respondToInvite(
+        acceptBtn.dataset.acceptInvite,
+        acceptBtn.dataset.inviteBox,
+        acceptBtn.dataset.inviter,
+        true
+      );
+      return;
+    }
+    const declineBtn = e.target.closest('[data-decline-invite]');
+    if (declineBtn) {
+      await respondToInvite(declineBtn.dataset.declineInvite, null, null, false);
+      return;
+    }
+
+    // Make Admin button (#16 Single Admin transfer RPC)
+    const makeAdminBtn = e.target.closest('[data-make-admin]');
+    if (makeAdminBtn && activeBoxId) {
+      const targetUid = makeAdminBtn.dataset.makeAdmin;
+      const memberName = makeAdminBtn.dataset.memberName || 'this member';
+      if (!window.confirm(`Transfer Box Admin crown to ${memberName}? Each Box has one Admin.`)) return;
+
+      const client = ensureSupabaseReady();
+      const { error } = await client.rpc('v2_assign_box_admin', {
+        target_box_id: activeBoxId,
+        new_admin_user_id: targetUid
+      });
+
+      if (error) {
+        showToast(error.message || 'Could not assign Admin.');
+        return;
+      }
+
+      const box = allBoxesById.get(activeBoxId);
+      await client.from('v2_notifications').insert({
+        recipient_id: targetUid,
+        actor_id: currentUser.id,
+        type: 'box_admin',
+        box_id: activeBoxId,
+        summary: `👑 ${currentUser.username} made you Admin of "${box?.name || 'the Box'}"!`
+      });
+
+      await loadSocialGraphAndNotifications();
+      renderSingleBoxMembers();
+      showToast(`${memberName} is now the Box Admin!`);
+      return;
+    }
+
+    // Toggle Reaction Tray (#2)
+    const openTrayBtn = e.target.closest('[data-open-tray]');
+    if (openTrayBtn) {
+      const pid = openTrayBtn.dataset.openTray;
+      openReactionTrayPostId = openReactionTrayPostId === pid ? null : pid;
+      document.querySelectorAll('.reaction-tray').forEach((tray) => {
+        tray.hidden = tray.dataset.trayFor !== openReactionTrayPostId;
+      });
+      return;
+    }
+
+    // Pick Emoji Reaction (#2)
+    const pickReactBtn = e.target.closest('[data-pick-reaction], [data-quick-react]');
+    if (pickReactBtn) {
+      const pid = pickReactBtn.dataset.pickReaction || pickReactBtn.dataset.quickReact;
+      const emoji = pickReactBtn.dataset.emoji;
+      openReactionTrayPostId = null;
+      await togglePostReaction(pid, emoji);
+      return;
+    }
+
+    // Focus Comment Input (#3)
+    const focusCommentBtn = e.target.closest('[data-focus-comment]');
+    if (focusCommentBtn) {
+      const card = document.getElementById(`post-${focusCommentBtn.dataset.focusComment}`);
+      const input = card?.querySelector('form[data-parent-comment=""] input[name="comment"]');
+      input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      input?.focus();
+      return;
+    }
+
+    // Share Post (#3)
+    const shareBtn = e.target.closest('[data-share-post]');
+    if (shareBtn) {
+      const pid = shareBtn.dataset.sharePost;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?post=${encodeURIComponent(pid)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('Story link copied to clipboard!');
+      } catch (_) {
+        window.prompt('Copy this link to share:', shareUrl);
+      }
+      return;
+    }
+
+    // Save / Bookmark Post (#3)
+    const saveBtn = e.target.closest('[data-save-post]');
+    if (saveBtn) {
+      const pid = saveBtn.dataset.savePost;
+      await toggleSavePost(pid);
+      return;
+    }
+
+    // Edit / Delete Post
+    const editPostBtn = e.target.closest('[data-edit-post]');
+    if (editPostBtn) {
+      openEditPostModal(editPostBtn.dataset.editPost);
+      return;
+    }
+
+    const deletePostBtn = e.target.closest('[data-delete-post]');
+    if (deletePostBtn) {
+      const pid = deletePostBtn.dataset.deletePost;
+      if (!window.confirm('Delete this cooked potato permanently?')) return;
+      const client = ensureSupabaseReady();
+      const { error } = await client.from('v2_posts').delete().eq('id', pid).eq('user_id', currentUser.id);
+      if (error) {
+        showToast(error.message || 'Could not delete story.');
+        return;
+      }
+      await loadAllPosts();
+      rerenderActiveFeeds();
+      showToast('Potato removed.');
+      return;
+    }
+
+    // Expand / Collapse Nested Replies (#1)
+    const toggleRepliesBtn = e.target.closest('[data-toggle-replies]');
+    if (toggleRepliesBtn) {
+      const rootId = toggleRepliesBtn.dataset.toggleReplies;
+      if (expandedCommentThreads.has(rootId)) {
+        expandedCommentThreads.delete(rootId);
+      } else {
+        expandedCommentThreads.add(rootId);
+      }
+      rerenderActiveFeeds();
+      return;
+    }
+
+    // Open Inline Reply Input (#1)
+    const replyBtn = e.target.closest('[data-reply-btn]');
+    if (replyBtn) {
+      const postId = replyBtn.dataset.replyBtn;
+      const rootId = replyBtn.dataset.rootComment;
+      const triggerId = replyBtn.dataset.triggerComment;
+      const authorName = replyBtn.dataset.replyAuthor;
+
+      if (activeReplyTarget && activeReplyTarget.triggerId === triggerId) {
+        activeReplyTarget = null;
+      } else {
+        activeReplyTarget = { postId, commentId: rootId, triggerId, authorName };
+      }
+      rerenderActiveFeeds();
+      setTimeout(() => {
+        const inlineInput = document.querySelector('.inline-reply-wrap input[name="comment"]');
+        inlineInput?.focus();
+      }, 40);
+      return;
+    }
+
+    // Delete Own Comment
+    const delCommentBtn = e.target.closest('[data-delete-comment]');
+    if (delCommentBtn) {
+      const cid = delCommentBtn.dataset.deleteComment;
+      const client = ensureSupabaseReady();
+      const { error } = await client.from('v2_comments').delete().eq('id', cid).eq('user_id', currentUser.id);
+      if (error) {
+        showToast(error.message || 'Could not delete comment.');
+        return;
+      }
+      await loadAllPosts();
+      rerenderActiveFeeds();
+      showToast('Comment deleted.');
+      return;
+    }
+
+    // Hidden Anonymous Comment Drawer Toggle (#9)
+    const anonDotsBtn = e.target.closest('[data-toggle-anon-drawer]');
+    if (anonDotsBtn) {
+      const shell = anonDotsBtn.closest('[data-composer-shell]');
+      const drawer = shell?.querySelector('[data-anon-drawer]');
+      if (drawer) {
+        drawer.hidden = !drawer.hidden;
+      }
+      return;
+    }
+  });
+
+  // Sync hidden anonymous checkbox inside comment drawer (#9)
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-anon-mirror]')) {
+      const shell = e.target.closest('[data-composer-shell]');
+      const realCheckbox = shell?.querySelector('[data-anon-checkbox]');
+      const dotsBtn = shell?.querySelector('[data-toggle-anon-drawer]');
+      const textInput = shell?.querySelector('input[name="comment"]');
+      const checked = e.target.checked;
+      if (realCheckbox) realCheckbox.checked = checked;
+      dotsBtn?.classList.toggle('anon-on', checked);
+      if (textInput) {
+        textInput.placeholder = checked ? 'Write an anonymous comment...' : 'Add a comment...';
+      }
+    }
+  });
+
+  // Submit Comment or Nested Reply (#1 & #9)
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest('[data-comment-form]');
+    if (!form) return;
+    e.preventDefault();
+
+    const postId = form.dataset.commentForm;
+    const parentCommentId = form.dataset.parentComment || null;
+    const input = form.querySelector('input[name="comment"]');
+    const anonBox = form.querySelector('[data-anon-checkbox]');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    const content = input.value.trim();
+    const isAnonymous = Boolean(anonBox?.checked);
+    if (!content) return;
+
+    submitBtn.disabled = true;
+    try {
+      const client = ensureSupabaseReady();
+      const { error } = await client.from('v2_comments').insert({
+        post_id: postId,
+        user_id: currentUser.id,
+        parent_comment_id: parentCommentId || null,
+        content,
+        is_anonymous: isAnonymous
+      });
+
+      if (error) throw new Error(error.message);
+
+      // Expand parent thread automatically so user sees their nested reply
+      if (parentCommentId) {
+        expandedCommentThreads.add(parentCommentId);
+      }
+      activeReplyTarget = null;
+
+      // Notify post author (only use generic actor if anonymous so privacy stays 100% intact!)
+      const post = allPosts.find((p) => p.id === postId);
+      if (post && post.user_id !== currentUser.id) {
+        await client.from('v2_notifications').insert({
+          recipient_id: post.user_id,
+          actor_id: isAnonymous ? null : currentUser.id,
+          type: parentCommentId ? 'reply' : 'comment',
+          post_id: postId,
+          box_id: post.box_id || null,
+          summary: isAnonymous
+            ? `Someone left an anonymous ${parentCommentId ? 'reply' : 'comment'} on your potato`
+            : `${currentUser.username} ${parentCommentId ? 'replied' : 'commented'} on your potato`
+        });
+      }
+
+      await loadAllPosts();
+      rerenderActiveFeeds();
+    } catch (err) {
+      showToast(err.message || 'Could not post comment.');
+      submitBtn.disabled = false;
+    }
+  });
+
+  async function togglePostReaction(postId, emoji) {
+    const post = allPosts.find((p) => p.id === postId);
+    if (!post) return;
+    const client = ensureSupabaseReady();
+
+    if (post.myReaction === emoji) {
+      await client.from('v2_post_reactions').delete().eq('post_id', postId).eq('user_id', currentUser.id);
+    } else {
+      const { error } = await client
+        .from('v2_post_reactions')
+        .upsert({ post_id: postId, user_id: currentUser.id, emoji }, { onConflict: 'post_id,user_id' });
+
+      if (error) {
+        showToast(error.message || 'Could not react.');
+        return;
+      }
+
+      if (post.user_id !== currentUser.id) {
+        await client.from('v2_notifications').insert({
+          recipient_id: post.user_id,
+          actor_id: currentUser.id,
+          type: 'reaction',
+          post_id: postId,
+          box_id: post.box_id || null,
+          summary: `${currentUser.username} reacted ${emoji} to your potato`
+        });
+      }
+    }
+
+    await loadAllPosts();
+    rerenderActiveFeeds();
+  }
+
+  async function toggleSavePost(postId) {
+    const client = ensureSupabaseReady();
+    if (savedPostIds.has(postId)) {
+      await client.from('v2_saved_posts').delete().eq('user_id', currentUser.id).eq('post_id', postId);
+      savedPostIds.delete(postId);
+      showToast('Removed from Saved.');
+    } else {
+      const { error } = await client.from('v2_saved_posts').insert({ user_id: currentUser.id, post_id: postId });
+      if (error) {
+        showToast(error.message || 'Could not save story.');
+        return;
+      }
+      savedPostIds.add(postId);
+      showToast('Saved to your baksho!');
+    }
+    rerenderActiveFeeds();
+  }
+
+  // =========================================================================
+  // INITIAL BOOT & DEEP-LINK HANDLING (`?post=<uuid>`)
+  // =========================================================================
+  try {
+    await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+    setupNotificationsRealtime();
+
+    const params = new URLSearchParams(window.location.search);
+    const sharedPostId = params.get('post');
+    if (sharedPostId) {
+      const targetPost = allPosts.find((p) => p.id === sharedPostId);
+      if (targetPost?.box_id && myBoxIds.has(targetPost.box_id)) {
+        await openSingleBox(targetPost.box_id, 'stories');
+      } else {
+        switchMainView('home', { filter: 'all' });
+      }
+      setTimeout(() => {
+        const card = document.getElementById(`post-${sharedPostId}`);
+        if (card) {
+          card.classList.add('highlight-post');
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 250);
+    } else {
+      switchMainView('home', { filter: 'all' });
+    }
+  } catch (err) {
+    console.error(err);
+    showToast(err.message || 'Error warming up Alur Baksho.');
+  } finally {
+    hidePotatoLoader(500);
+  }
+});

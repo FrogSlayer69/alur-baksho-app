@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en" data-dark="0" data-palette="potato">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alur Baksho V2 — Cook Your Potato</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d91e1e'/%3E%3Cpath d='M9.6 6.4C14.2 3.9 21.3 4.6 24.9 8.8C28.4 12.9 28.2 20.1 24.1 24.5C20.1 28.8 12.1 28.9 7.5 25.1C3.2 21.5 3.6 14.3 6.4 9.8C7.2 8.4 8.3 7.1 9.6 6.4Z' fill='%23DD9220'/%3E%3Ccircle cx='11.5' cy='13.5' r='1.5' fill='%236E3B06'/%3E%3Ccircle cx='19.8' cy='12.6' r='1.4' fill='%236E3B06'/%3E%3Ccircle cx='15.4' cy='18.2' r='1.6' fill='%236E3B06'/%3E%3Ccircle cx='10.4' cy='20.6' r='1.3' fill='%236E3B06'/%3E%3Ccircle cx='21.2' cy='19.8' r='1.4' fill='%236E3B06'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      function readCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        if (m) return decodeURIComponent(m[1]);
+        try { return localStorage.getItem(name); } catch (_) { return null; }
+      }
+      var dark = readCookie('ab_v2_dark') === '1' ? '1' : '0';
+      var palette = readCookie('ab_v2_palette') || 'potato';
+      if (['potato', 'crimson', 'golden', 'ocean', 'violet'].indexOf(palette) === -1) palette = 'potato';
+      document.documentElement.dataset.dark = dark;
+      document.documentElement.dataset.palette = palette;
+
+      try {
+        var hasSbToken = false;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') !== -1) {
+            hasSbToken = true;
+            break;
+          }
+        }
+        if (!hasSbToken) {
+          window.location.replace('index.html');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    /* Critical cached styles for #8 Potato-in-Box Loader on instant load & refresh */
+    .potato-loader-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(16,12,10,.58);backdrop-filter:blur(7px);transition:opacity .28s ease,visibility .28s ease}
+    .potato-loader-overlay.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+    .potato-loader-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 30px 20px;border-radius:24px;border:1px solid rgba(255,255,255,.16);background:rgba(24,18,16,.82);box-shadow:0 24px 60px rgba(0,0,0,.42)}
+    .potato-loader-art{width:96px;height:84px;animation:baksho-color-flash 1.35s ease-in-out infinite}
+    @keyframes baksho-color-flash{0%,100%{filter:grayscale(1) contrast(1.08) brightness(.92);opacity:.62;transform:scale(.97)}50%{filter:grayscale(0) saturate(1.18) drop-shadow(0 8px 20px rgba(255,0,0,.35));opacity:1;transform:scale(1.03)}}
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app-page">
+  <!-- #8 Signature Potato-in-Box Loading Indicator (#ff0000 Box + #DD9220 Potatoes) -->
+  <div class="potato-loader-overlay" id="potato-loader" role="status" aria-live="polite">
+    <div class="potato-loader-card">
+      <svg class="potato-loader-art" viewBox="0 0 120 100" aria-hidden="true">
+        <polygon points="18,42 32,26 88,26 102,42" fill="#b80000" stroke="#7a0000" stroke-width="1.5"></polygon>
+        <g class="potato-bob-1">
+          <ellipse cx="42" cy="41" rx="14" ry="11" transform="rotate(-14 42 41)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
+          <circle cx="38" cy="38" r="1.3" fill="#6B3A07"></circle>
+          <circle cx="45" cy="42" r="1.2" fill="#6B3A07"></circle>
+          <circle cx="40" cy="45" r="1.0" fill="#6B3A07"></circle>
+        </g>
+        <g class="potato-bob-2">
+          <ellipse cx="62" cy="36" rx="15" ry="12" transform="rotate(8 62 36)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
+          <circle cx="58" cy="33" r="1.3" fill="#6B3A07"></circle>
+          <circle cx="66" cy="36" r="1.4" fill="#6B3A07"></circle>
+          <circle cx="61" cy="40" r="1.1" fill="#6B3A07"></circle>
+        </g>
+        <g class="potato-bob-3">
+          <ellipse cx="80" cy="42" rx="13.5" ry="10.5" transform="rotate(18 80 42)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
+          <circle cx="77" cy="39" r="1.2" fill="#6B3A07"></circle>
+          <circle cx="84" cy="43" r="1.3" fill="#6B3A07"></circle>
+          <circle cx="79" cy="45" r="1.0" fill="#6B3A07"></circle>
+        </g>
+        <rect x="20" y="42" width="80" height="44" rx="7" fill="#ff0000" stroke="#8f0000" stroke-width="1.6"></rect>
+        <polygon points="20,42 10,53 48,53 54,42" fill="#ff2b2b" stroke="#8f0000" stroke-width="1.4"></polygon>
+        <polygon points="100,42 110,53 72,53 66,42" fill="#ff2b2b" stroke="#8f0000" stroke-width="1.4"></polygon>
+        <line x1="60" y1="42" x2="60" y2="86" stroke="#b30000" stroke-width="1.5"></line>
+      </svg>
+      <span class="potato-loader-label">Roasting fresh potatoes...</span>
+    </div>
+  </div>
+
+  <!-- Hidden Theme State Controls -->
+  <input class="theme-state" type="checkbox" id="theme-dark" data-theme-dark-toggle aria-label="Toggle dark mode">
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-potato" value="potato" data-theme-palette="potato" checked>
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-crimson" value="crimson" data-theme-palette="crimson">
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-golden" value="golden" data-theme-palette="golden">
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-ocean" value="ocean" data-theme-palette="ocean">
+  <input class="theme-state" type="radio" name="theme-palette" id="palette-violet" value="violet" data-theme-palette="violet">
+
+  <div class="app-layout">
+    <!-- #4 & #6 Desktop Left Sidebar + Phone 5-Tab Bottom Bar (Home | Box | Cook | Alerts | Profile — NO Logout on phone bar!) -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand sidebar-brand" href="feed.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32">
+            <path d="M9.6 6.4C14.2 3.9 21.3 4.6 24.9 8.8C28.4 12.9 28.2 20.1 24.1 24.5C20.1 28.8 12.1 28.9 7.5 25.1C3.2 21.5 3.6 14.3 6.4 9.8C7.2 8.4 8.3 7.1 9.6 6.4Z" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></path>
+            <path d="M11.2 8.6C14.3 7.1 18.7 7.5 21.3 9.7" stroke="#F7C978" stroke-width="1.6" stroke-linecap="round" fill="none"></path>
+            <circle cx="11.5" cy="13.5" r="1.35" fill="#6E3B06"></circle>
+            <circle cx="19.8" cy="12.6" r="1.2" fill="#6E3B06"></circle>
+            <circle cx="15.4" cy="18.2" r="1.45" fill="#6E3B06"></circle>
+            <circle cx="10.4" cy="20.6" r="1.1" fill="#6E3B06"></circle>
+            <circle cx="21.2" cy="19.8" r="1.25" fill="#6E3B06"></circle>
+            <circle cx="16.2" cy="23.4" r="1.0" fill="#6E3B06"></circle>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Alur<span>Baksho</span></span>
+      </a>
+
+      <span class="sidebar-caption">NAVIGATION</span>
+
+      <nav class="side-nav">
+        <!-- 1. Home (Default) -->
+        <button type="button" class="side-nav-item active" data-nav="home">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 10.5 12 3l9 7.5"></path>
+              <path d="M5 9.8V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.8"></path>
+            </svg>
+          </span>
+          <span>Home</span>
+        </button>
+
+        <!-- 2. Box Tab -->
+        <button type="button" class="side-nav-item" data-nav="boxes">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 8.5 12 3.5 3 8.5v7l9 5 9-5v-7Z"></path>
+              <path d="m3.3 8.7 8.7 4.8 8.7-4.8"></path>
+              <path d="M12 13.5V20.5"></path>
+            </svg>
+          </span>
+          <span>Box</span>
+        </button>
+
+        <!-- #7 Phone-only Center "Cook" Tab with Potato/Pan Icon -->
+        <button type="button" class="side-nav-item mobile-only-nav mobile-cook-tab" id="mobile-cook-btn">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <ellipse cx="12" cy="13" rx="7.5" ry="5.8"></ellipse>
+              <circle cx="9.5" cy="12" r="0.8" fill="currentColor"></circle>
+              <circle cx="13.8" cy="13.6" r="0.8" fill="currentColor"></circle>
+              <path d="M9 5.2c0 1.3 1.2 1.5 1.2 2.7M13.5 4.5c0 1.4 1.2 1.6 1.2 2.9"></path>
+            </svg>
+          </span>
+          <span>Cook</span>
+        </button>
+
+        <!-- 3. Notification Tab -->
+        <button type="button" class="side-nav-item" data-nav="notifications">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path>
+              <path d="M10.3 20a2 2 0 0 0 3.4 0"></path>
+            </svg>
+          </span>
+          <span>Notifications</span>
+          <span id="notif-badge" class="nav-badge" hidden>0</span>
+        </button>
+
+        <!-- Desktop-only Saved & My Potatoes shortcuts -->
+        <button type="button" class="side-nav-item desktop-only-nav" data-nav="saved">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path>
+            </svg>
+          </span>
+          <span>Saved</span>
+        </button>
+
+        <button type="button" class="side-nav-item desktop-only-nav" data-nav="mine">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M5 20a7 7 0 0 1 14 0"></path>
+            </svg>
+          </span>
+          <span>My Potatoes</span>
+        </button>
+
+        <!-- #6 Phone-only Profile Tab (Shows User's Profile Image -> Opens Profile/Saved/MyPosts/Theme/Logout Sheet) -->
+        <button type="button" class="side-nav-item mobile-only-nav" id="mobile-profile-btn">
+          <span class="nav-profile-avatar" id="mobile-nav-avatar">AB</span>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-divider"></div>
+
+      <button type="button" id="sidebar-cook-btn" class="sidebar-cook-cta">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <ellipse cx="12" cy="13.5" rx="7.5" ry="5.5"></ellipse>
+          <path d="M9 5.2c0 1.4 1.2 1.6 1.2 2.9M14 4.8c0 1.4 1.2 1.6 1.2 2.9"></path>
+        </svg>
+        <span>Cook your potato</span>
+      </button>
+
+      <div class="sidebar-bottom">
+        <button type="button" id="sidebar-edit-profile-btn" class="sidebar-logout">
+          <span class="logout-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+          </span>
+          <span>Edit Profile &amp; Rizz</span>
+        </button>
+
+        <button type="button" id="logout-btn" class="sidebar-logout" data-logout-trigger>
+          <span class="logout-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <path d="m16 17 5-5-5-5"></path>
+              <path d="M21 12H9"></path>
+            </svg>
+          </span>
+          <span>Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Center Column -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="eyebrow">
+            <span class="eyebrow-dot eyebrow-dot-accent"></span>
+            <span id="topbar-title">HOME KITCHEN</span>
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="open-search-btn" class="topbar-search-btn" title="Search username to view profile or invite to a Box">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <span>Find Chefs</span>
+          </button>
+
+          <div class="theme-dock" role="group" aria-label="Appearance and color theme">
+            <label class="mode-switch" for="theme-dark" title="Switch light or dark mode">
+              <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+              </svg>
+              <span class="mode-label-light">Light</span>
+              <span class="mode-label-dark">Dark</span>
+            </label>
+            <span class="theme-dock-sep" aria-hidden="true"></span>
+            <div class="palette-swatches" aria-label="Accent color">
+              <label class="swatch swatch-potato" for="palette-potato" title="Potato &amp; Crimson (Default)"></label>
+              <label class="swatch swatch-crimson" for="palette-crimson" title="Chili Red"></label>
+              <label class="swatch swatch-golden" for="palette-golden" title="Roasted Gold"></label>
+              <label class="swatch swatch-ocean" for="palette-ocean" title="Ocean Blue"></label>
+              <label class="swatch swatch-violet" for="palette-violet" title="Twilight Violet"></label>
+            </div>
+          </div>
+
+          <button type="button" id="topbar-avatar" class="topbar-avatar" title="View your Chef Card" aria-label="View your Chef Card">AB</button>
+        </div>
+      </header>
+
+      <!-- ================================================================
+           VIEW 1: HOME FEED (YouTube Box Chips + Cook Your Potato + Algo)
+           ================================================================ -->
+      <main id="view-home" class="view-container">
+        <!-- #5 YouTube-Style Horizontal Box Tabs + Quick Recent Boxes Trigger -->
+        <div class="yt-chips-row">
+          <div id="yt-chips-scroll" class="yt-chips-scroll" role="navigation" aria-label="Boxes quick bar">
+            <button type="button" class="yt-chip active" data-chip="all">🥔 All</button>
+          </div>
+          <button type="button" id="yt-recent-boxes-btn" class="yt-recent-btn" title="See Recently Entered Boxes">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3 2"></path>
+            </svg>
+            <span>Recent</span>
+          </button>
+        </div>
+
+        <!-- #7 "Cook your potato" Composer + #2 Custom Emoji Reactions -->
+        <section class="composer-card" id="home-composer-card" aria-label="Cook your potato">
+          <div class="composer-header">
+            <div class="composer-user">
+              <div id="composer-avatar" class="avatar avatar-large">AB</div>
+              <div>
+                <strong id="composer-username">Chef</strong>
+                <span>Cook a global story for the Home kitchen</span>
+              </div>
+            </div>
+            <span class="composer-target-badge">🌍 Global Home</span>
+          </div>
+
+          <form id="create-post-form" class="composer-form" novalidate>
+            <label class="visually-hidden" for="post-content">Cook your potato</label>
+            <textarea id="post-content" placeholder="Cook your potato... What's sizzling on your mind today?" maxlength="5000" required></textarea>
+
+            <div id="composer-media-preview" class="media-preview-box" hidden>
+              <img id="composer-preview-img" alt="Selected photo preview">
+              <button type="button" id="composer-preview-remove" class="media-preview-remove">Remove photo</button>
+            </div>
+
+            <!-- #2 Custom Emojis Attachment while Posting -->
+            <div class="composer-custom-emojis">
+              <span class="custom-emoji-label">Custom reactions:</span>
+              <input type="text" id="post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🌶️" maxlength="32" aria-label="Custom reaction emojis">
+              <div class="custom-emoji-presets" aria-label="Quick emoji presets">
+                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🥔" title="Add 🥔">🥔</button>
+                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🌶️" title="Add 🌶️">🌶️</button>
+                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="💀" title="Add 💀">💀</button>
+                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="🫡" title="Add 🫡">🫡</button>
+                <button type="button" class="emoji-preset-chip" data-emoji-target="post-custom-emojis" data-emoji="✨" title="Add ✨">✨</button>
+              </div>
+            </div>
+
+            <div class="composer-tools">
+              <div class="composer-image-field">
+                <input type="file" id="post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                <label for="post-image-file" class="composer-upload-btn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                    <circle cx="8.5" cy="9.5" r="1.6"></circle>
+                    <path d="m21 15-5-5L5 20"></path>
+                  </svg>
+                  <span>Add photo</span>
+                </label>
+                <span id="composer-file-status" class="file-upload-status"></span>
+              </div>
+
+              <div class="composer-submit-row">
+                <span id="char-counter">0 / 5000</span>
+                <button type="submit" id="post-submit-btn" class="button button-dark">
+                  <span>Cook your potato</span>
+                  <span class="button-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M5 12h14"></path>
+                      <path d="m13 6 6 6-6 6"></path>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div id="composer-error" class="form-message form-message-error" role="alert" hidden></div>
+          </form>
+        </section>
+
+        <!-- #13 Facebook-Style Priority Feed Header -->
+        <div class="feed-section-heading">
+          <div>
+            <span class="eyebrow" id="feed-mode-eyebrow">GLOBAL HOME</span>
+            <h2 id="feed-mode-heading">Box-Mates &amp; Top Roasted Stories</h2>
+          </div>
+          <div class="feed-sort-pills" id="home-sort-pills">
+            <button type="button" class="sort-pill active" data-sort="algo">✨ For You</button>
+            <button type="button" class="sort-pill" data-sort="recent">🕒 Latest</button>
+          </div>
+        </div>
+
+        <div id="home-feed-list" class="feed-list" aria-live="polite"></div>
+      </main>
+
+      <!-- ================================================================
+           VIEW 2: BOXES HUB (Create Box + Recently Navigated Boxes + Invites)
+           ================================================================ -->
+      <section id="view-boxes" class="view-container" hidden>
+        <div class="section-hero-bar">
+          <div>
+            <span class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot-accent"></span>
+              PRIVATE CREW SPACES
+            </span>
+            <h1>Your Bakshos</h1>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="boxes-invite-user-btn" class="button button-outline">
+              <svg viewBox="0 0 24 24" style="width:15px;height:15px;" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <span>Search &amp; Invite</span>
+            </button>
+            <button type="button" id="open-create-box-btn" class="button button-dark">
+              <span>+ Create Box</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Tabs: All Boxes vs Recently Navigated Boxes (#5) -->
+        <div class="yt-chips-row" style="margin-bottom:22px;">
+          <div class="yt-chips-scroll">
+            <button type="button" class="yt-chip active" data-box-hub-filter="all">📦 All Joined Boxes</button>
+            <button type="button" class="yt-chip" data-box-hub-filter="recent">⏱ Recently Navigated</button>
+          </div>
+        </div>
+
+        <!-- Pending Box Invites (if any) -->
+        <div id="boxes-pending-invites-block" class="boxes-section-block" hidden>
+          <h2 class="boxes-section-title">✉️ Pending Box Invitations</h2>
+          <div id="boxes-pending-invites-list" class="notif-list"></div>
+        </div>
+
+        <!-- #5 Recently Navigated / Entered Boxes -->
+        <div id="recent-boxes-block" class="boxes-section-block">
+          <h2 class="boxes-section-title">⏱ Recently Navigated Boxes</h2>
+          <div id="recent-boxes-grid" class="boxes-grid"></div>
+        </div>
+
+        <!-- All Joined Boxes -->
+        <div id="all-boxes-block" class="boxes-section-block">
+          <h2 class="boxes-section-title">🥔 Your Joined Boxes</h2>
+          <div id="joined-boxes-grid" class="boxes-grid"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 3: SINGLE BOX WORKSPACE (Stories | Realtime Chat | Members & Admin)
+           ================================================================ -->
+      <section id="view-single-box" class="view-container" hidden>
+        <div class="box-banner">
+          <div class="box-banner-top">
+            <div class="box-banner-title">
+              <span id="single-box-emoji" class="box-emoji-badge">🥔</span>
+              <div>
+                <h2 id="single-box-name">Baksho</h2>
+                <p id="single-box-desc">Private stories &amp; live chat for box members only.</p>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="single-box-role" class="role-pill">MEMBER</span>
+              <button type="button" id="back-to-boxes-btn" class="button button-outline">← Boxes</button>
+            </div>
+          </div>
+
+          <div class="box-subtabs" role="tablist">
+            <button type="button" class="box-subtab active" data-box-tab="stories">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+                <path d="M8 9h8M8 13h8M8 17h5"></path>
+              </svg>
+              <span>Box Stories</span>
+            </button>
+            <button type="button" class="box-subtab" data-box-tab="chat">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 1 1 21 12Z"></path>
+              </svg>
+              <span>Box Chat</span>
+            </button>
+            <button type="button" class="box-subtab" data-box-tab="members">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="8" r="3.5"></circle>
+                <path d="M3 19a6 6 0 0 1 12 0"></path>
+                <path d="M16 11a3 3 0 1 0 0-6M21 19a5 5 0 0 0-4.5-4.9"></path>
+              </svg>
+              <span id="single-box-members-tab-label">Members</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Subpanel A: Box-Only Stories (#13) -->
+        <div id="box-panel-stories">
+          <section class="composer-card" aria-label="Cook a potato in this Box">
+            <div class="composer-header">
+              <div class="composer-user">
+                <div>
+                  <strong id="box-composer-heading">Cook inside this Box</strong>
+                  <span>Only members of this Box can view and react to these stories</span>
+                </div>
+              </div>
+              <span class="composer-target-badge" id="box-composer-badge">🔒 Private Box</span>
+            </div>
+
+            <form id="box-post-form" class="composer-form" novalidate>
+              <textarea id="box-post-content" placeholder="Cook your potato for this Box crew..." maxlength="5000" required></textarea>
+
+              <div id="box-media-preview" class="media-preview-box" hidden>
+                <img id="box-preview-img" alt="Selected photo preview">
+                <button type="button" id="box-preview-remove" class="media-preview-remove">Remove photo</button>
+              </div>
+
+              <div class="composer-custom-emojis">
+                <span class="custom-emoji-label">Custom reactions:</span>
+                <input type="text" id="box-post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🔥" maxlength="32">
+                <div class="custom-emoji-presets">
+                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🥔">🥔</button>
+                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🌶️">🌶️</button>
+                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="💀">💀</button>
+                  <button type="button" class="emoji-preset-chip" data-emoji-target="box-post-custom-emojis" data-emoji="🔥">🔥</button>
+                </div>
+              </div>
+
+              <div class="composer-tools">
+                <div class="composer-image-field">
+                  <input type="file" id="box-post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                  <label for="box-post-image-file" class="composer-upload-btn">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                      <circle cx="8.5" cy="9.5" r="1.6"></circle>
+                      <path d="m21 15-5-5L5 20"></path>
+                    </svg>
+                    <span>Add photo</span>
+                  </label>
+                  <span id="box-file-status" class="file-upload-status"></span>
+                </div>
+
+                <div class="composer-submit-row">
+                  <button type="submit" id="box-post-submit-btn" class="button button-dark">
+                    <span>Cook in Box</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="box-composer-error" class="form-message form-message-error" role="alert" hidden></div>
+            </form>
+          </section>
+
+          <div id="box-feed-list" class="feed-list"></div>
+        </div>
+
+        <!-- Subpanel B: Realtime Group Chat (#16) -->
+        <div id="box-panel-chat" hidden>
+          <div class="box-chat-shell">
+            <div id="box-chat-messages" class="box-chat-messages" aria-live="polite"></div>
+            <form id="box-chat-form" class="box-chat-form" novalidate>
+              <input type="text" id="box-chat-input" placeholder="Message everyone in this Box..." maxlength="2000" autocomplete="off" required>
+              <button type="submit" class="button button-dark">Send</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Subpanel C: Members, Invite by Username, & Single Admin Assignment (#16) -->
+        <div id="box-panel-members" hidden>
+          <div class="members-panel-card">
+            <div>
+              <h3 style="margin:0 0 6px;font:800 16px 'Manrope',sans-serif;">Invite a Chef by Username</h3>
+              <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">Search any username to view their Rizz card or invite them straight into this Box.</p>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.5-3.5"></path>
+                </svg>
+                <input type="text" id="box-member-search-input" placeholder="Type a username to search..." autocomplete="off">
+              </div>
+              <div id="box-member-search-results" style="display:grid;gap:8px;margin-top:10px;"></div>
+            </div>
+
+            <div class="profile-divider" style="margin:2px 0;"></div>
+
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                <h3 style="margin:0;font:800 16px 'Manrope',sans-serif;">Box Crew (1 Admin)</h3>
+                <button type="button" id="leave-box-btn" class="post-action delete">Leave Box</button>
+              </div>
+              <div id="box-members-list" style="display:grid;gap:8px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 4: NOTIFICATIONS & INVITES (#4 & #16)
+           ================================================================ -->
+      <section id="view-notifications" class="view-container" hidden>
+        <div class="section-hero-bar">
+          <div>
+            <span class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot-accent"></span>
+              INBOX &amp; BOX INVITES
+            </span>
+            <h1>Notifications</h1>
+          </div>
+          <button type="button" id="mark-all-read-btn" class="button button-outline">Mark all read</button>
+        </div>
+
+        <div id="notifications-list" class="notif-list"></div>
+      </section>
+    </div>
+
+    <!-- Desktop Right Rail -->
+    <aside class="right-rail" aria-label="Chef profile and recent boxes">
+      <section class="rail-profile-card">
+        <span class="rail-card-kicker">YOUR CHEF CARD</span>
+        <div id="rail-avatar" class="rail-profile-avatar clickable-user" title="Preview your public Chef Card">AB</div>
+        <h3 id="rail-username">Chef</h3>
+        <p id="rail-rizz" class="rail-rizz-preview">No rizz written yet.</p>
+
+        <button type="button" id="rail-edit-profile-btn" class="button button-outline" style="width:100%;">
+          Edit Profile &amp; Rizz
+        </button>
+
+        <div class="profile-divider"></div>
+
+        <div class="profile-stat-row">
+          <span>Potatoes cooked</span>
+          <strong id="rail-stat-posts">0</strong>
+        </div>
+        <div class="profile-stat-row">
+          <span>Boxes joined</span>
+          <strong id="rail-stat-boxes">0</strong>
+        </div>
+        <div class="profile-stat-row">
+          <span>Chef since</span>
+          <strong id="rail-joined">Today</strong>
+        </div>
+      </section>
+
+      <section class="rail-profile-card" style="text-align:left;">
+        <span class="rail-card-kicker">QUICK JUMP</span>
+        <h3 style="margin:6px 0 10px;font-size:14.5px;">Recently Visited Boxes</h3>
+        <div id="rail-recent-boxes-list" style="display:grid;gap:7px;"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 1: #16 FLOATING BLURRED PROFILE CARD (RIZZ + MUTUALS + INVITE)
+       (Never displays anyone's email address!)
+       ==================================================================== -->
+  <dialog id="profile-card-dialog" class="app-dialog profile-card-modal" aria-labelledby="profile-modal-name">
+    <div class="profile-modal-banner">
+      <button type="button" class="dialog-close" data-close-dialog="profile-card-dialog" aria-label="Close profile card">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="profile-modal-body">
+      <div id="profile-modal-avatar" class="avatar profile-modal-avatar">AB</div>
+      <h2 id="profile-modal-name" class="profile-modal-name">Chef</h2>
+      <span id="profile-modal-joined" class="profile-modal-joined">Joined recently</span>
+
+      <div class="rizz-box">
+        <span class="rizz-kicker">✨ RIZZ</span>
+        <p id="profile-modal-rizz">No rizz added yet.</p>
+      </div>
+
+      <div id="profile-modal-mutual-wrap" class="mutual-section">
+        <span id="profile-modal-mutual-label" class="rizz-kicker">MUTUAL FRIENDS &amp; BOXES</span>
+        <div id="profile-modal-mutual-list" class="mutual-list"></div>
+      </div>
+
+      <div id="profile-modal-invite-row" class="profile-invite-row">
+        <select id="profile-invite-box-select" aria-label="Select a Box to invite this user"></select>
+        <button type="button" id="profile-invite-send-btn" class="button button-dark">Invite to Box</button>
+      </div>
+
+      <div id="profile-modal-self-row" style="margin-top:16px;" hidden>
+        <button type="button" id="profile-modal-edit-self-btn" class="button button-outline" style="width:100%;">
+          Edit Your Profile &amp; Rizz
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 2: #6 MOBILE PROFILE SHEET (Profile, Saved, My Posts, Theme, Logout)
+       ==================================================================== -->
+  <dialog id="mobile-profile-dialog" class="app-dialog" aria-labelledby="mobile-sheet-username">
+    <div class="dialog-heading" style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="mobile-sheet-avatar" class="avatar avatar-large">AB</div>
+        <div>
+          <h2 id="mobile-sheet-username" style="margin:0;font-size:19px;">Chef</h2>
+          <p id="mobile-sheet-rizz" style="margin:3px 0 0;color:var(--text-muted);font-size:12px;"></p>
+        </div>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="mobile-profile-dialog" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Theme & Dark Mode Controls (inputs inside dialog so showModal() top-layer works natively) -->
+    <input class="theme-state" type="checkbox" id="mobile-theme-dark" data-theme-dark-toggle aria-label="Toggle dark mode">
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-potato" value="potato" data-theme-palette="potato" checked>
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-crimson" value="crimson" data-theme-palette="crimson">
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-golden" value="golden" data-theme-palette="golden">
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-ocean" value="ocean" data-theme-palette="ocean">
+    <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-violet" value="violet" data-theme-palette="violet">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:12px;border:1px solid var(--border-default);background:var(--bg-surface-subtle);">
+      <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">Theme &amp; Mode</span>
+      <div class="theme-dock" style="height:32px;box-shadow:none;">
+        <label class="mode-switch" for="mobile-theme-dark">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+          </svg>
+        </label>
+        <span class="theme-dock-sep"></span>
+        <div class="palette-swatches">
+          <label class="swatch swatch-potato" for="mobile-palette-potato" title="Potato &amp; Crimson"></label>
+          <label class="swatch swatch-crimson" for="mobile-palette-crimson" title="Chili Red"></label>
+          <label class="swatch swatch-golden" for="mobile-palette-golden" title="Roasted Gold"></label>
+          <label class="swatch swatch-ocean" for="mobile-palette-ocean" title="Ocean Blue"></label>
+          <label class="swatch swatch-violet" for="mobile-palette-violet" title="Twilight Violet"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-sheet-actions">
+      <button type="button" id="sheet-edit-profile-btn" class="sheet-menu-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+        </svg>
+        <span>Edit Profile &amp; Rizz</span>
+      </button>
+
+      <button type="button" id="sheet-saved-posts-btn" class="sheet-menu-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path>
+        </svg>
+        <span>Saved Potatoes</span>
+      </button>
+
+      <button type="button" id="sheet-my-posts-btn" class="sheet-menu-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M5 20a7 7 0 0 1 14 0"></path>
+        </svg>
+        <span>My Cooked Potatoes</span>
+      </button>
+
+      <button type="button" class="sheet-menu-btn danger" data-logout-trigger>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <path d="m16 17 5-5-5-5"></path>
+          <path d="M21 12H9"></path>
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 3: EDIT PROFILE & RIZZ DIALOG
+       ==================================================================== -->
+  <dialog id="edit-profile-dialog" class="app-dialog" aria-labelledby="edit-profile-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">CHEF IDENTITY</span>
+        <h2 id="edit-profile-title">Edit Profile &amp; Rizz</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="edit-profile-dialog" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="edit-profile-form" novalidate>
+      <label class="field-label" for="edit-profile-username">Username</label>
+      <input type="text" id="edit-profile-username" class="dialog-input" maxlength="60" required>
+
+      <label class="field-label" for="edit-profile-rizz" style="margin-top:12px;">Your Rizz (Bio)</label>
+      <textarea id="edit-profile-rizz" rows="3" maxlength="280" placeholder="Drop your vibe, status, or best potato take..."></textarea>
+
+      <label class="field-label" for="edit-profile-avatar-file" style="margin-top:12px;">Profile Photo</label>
+      <div class="file-upload-field" style="margin-top:6px;">
+        <input type="file" id="edit-profile-avatar-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+        <label for="edit-profile-avatar-file" class="file-upload-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+            <circle cx="8.5" cy="9.5" r="1.6"></circle>
+            <path d="m21 15-5-5L5 20"></path>
+          </svg>
+          <span>Choose photo</span>
+        </label>
+        <span id="edit-profile-file-status" class="file-upload-status">Keep current photo</span>
+        <img id="edit-profile-avatar-preview" class="avatar-preview-thumb" alt="Avatar preview" hidden>
+      </div>
+
+      <div id="edit-profile-error" class="form-message form-message-error" role="alert" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" data-close-dialog="edit-profile-dialog">Cancel</button>
+        <button type="submit" id="edit-profile-save-btn" class="button button-dark">Save Profile</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 4: CREATE A NEW BOX (BAKSHO)
+       ==================================================================== -->
+  <dialog id="create-box-dialog" class="app-dialog" aria-labelledby="create-box-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">NEW CREW BAKSHO</span>
+        <h2 id="create-box-title">Create a Box</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="create-box-dialog" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="create-box-form" novalidate>
+      <label class="field-label" for="box-name-input">Box Name</label>
+      <input type="text" id="box-name-input" class="dialog-input" placeholder="e.g. Midnight Roof Crew" maxlength="50" required>
+
+      <label class="field-label" for="box-emoji-input" style="margin-top:12px;">Box Icon Emoji</label>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+        <input type="text" id="box-emoji-input" class="dialog-input" value="🥔" maxlength="8" style="width:68px;margin-top:0;text-align:center;font-size:18px;">
+        <div class="custom-emoji-presets">
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🥔">🥔</button>
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🌶️">🌶️</button>
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🍛">🍛</button>
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🎸">🎸</button>
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🎮">🎮</button>
+          <button type="button" class="emoji-preset-chip" data-box-icon-preset="☕">☕</button>
+        </div>
+      </div>
+
+      <label class="field-label" for="box-desc-input" style="margin-top:12px;">Description <span class="optional-label">OPTIONAL</span></label>
+      <textarea id="box-desc-input" rows="3" maxlength="300" placeholder="What is this Box about?"></textarea>
+
+      <div id="create-box-error" class="form-message form-message-error" role="alert" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" data-close-dialog="create-box-dialog">Cancel</button>
+        <button type="submit" id="create-box-submit-btn" class="button button-dark">Create Box</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 5: GLOBAL USERNAME SEARCH & INVITE TO BOX (#16)
+       ==================================================================== -->
+  <dialog id="user-search-dialog" class="app-dialog" aria-labelledby="user-search-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">FIND &amp; INVITE CHEFS</span>
+        <h2 id="user-search-title">Search by Username</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="user-search-dialog" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="input-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input type="text" id="global-user-search-input" placeholder="Search username..." autocomplete="off">
+    </div>
+
+    <div id="global-invite-box-wrap" style="margin-top:10px;">
+      <label class="field-label" for="global-invite-box-select">Invite target Box</label>
+      <select id="global-invite-box-select"></select>
+    </div>
+
+    <div id="global-user-search-results" style="display:grid;gap:8px;margin-top:14px;max-height:300px;overflow-y:auto;"></div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 6: EDIT COOKED POTATO STORY
+       ==================================================================== -->
+  <dialog id="edit-post-dialog" class="app-dialog" aria-labelledby="edit-post-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">RE-SEASON YOUR STORY</span>
+        <h2 id="edit-post-title">Edit Potato</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="edit-post-dialog" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="edit-post-form" novalidate>
+      <label class="field-label" for="edit-post-content">Story</label>
+      <textarea id="edit-post-content" rows="5" maxlength="5000" required></textarea>
+
+      <label class="field-label" for="edit-post-custom-emojis" style="margin-top:12px;">Custom reaction emojis</label>
+      <input type="text" id="edit-post-custom-emojis" class="dialog-input" placeholder="e.g. 🥔 🌶️ 🔥" maxlength="32">
+
+      <label class="field-label" for="edit-post-image-file" style="margin-top:12px;">Photo</label>
+      <div id="edit-media-preview" class="media-preview-box" hidden>
+        <img id="edit-preview-img" alt="Post photo preview">
+        <button type="button" id="edit-preview-remove" class="media-preview-remove">Remove photo</button>
+      </div>
+
+      <div class="file-upload-field" style="margin-top:6px;">
+        <input type="file" id="edit-post-image-file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+        <label for="edit-post-image-file" class="file-upload-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+            <circle cx="8.5" cy="9.5" r="1.6"></circle>
+            <path d="m21 15-5-5L5 20"></path>
+          </svg>
+          <span>Upload new photo</span>
+        </label>
+        <span id="edit-file-status" class="file-upload-status">JPG, PNG, WebP or GIF</span>
+      </div>
+
+      <div id="edit-post-error" class="form-message form-message-error" role="alert" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" data-close-dialog="edit-post-dialog">Cancel</button>
+        <button type="submit" id="edit-save-btn" class="button button-dark">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/utils/theme.js"></script>
+  <script src="js/vendor/supabase.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/utils/api.js"></script>
+  <script src="js/utils/image_upload.js"></script>
+  <script src="js/utils/calculate_time_difference.js"></script>
+  <script src="js/utils/auth.js"></script>
+  <script src="js/feed.js"></script>
+</body>
+</html>
