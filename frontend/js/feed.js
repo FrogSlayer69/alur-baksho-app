@@ -43,11 +43,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // UI transient states
   const expandedCommentThreads = new Set(); // Collapsed by default (#1)
+  const expandedPostComments = new Set();   // Show max 2 top-level comments by default
   let openReactionTrayPostId = null;
+  let openNotifMenuId = null;
   let activeReplyTarget = null; // { postId, commentId, authorName }
   let editingPostId = null;
   let editRemoveCurrentImage = false;
   let profileModalTargetUserId = null;
+  let crispsController = null;
 
   let homePreviewObjectUrl = null;
   let boxPreviewObjectUrl = null;
@@ -305,6 +308,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       dot.classList.toggle('is-online', isUserActive(uid));
     });
     updateSingleBoxOnlineBadge();
+    renderRailActiveBoxMates();
   }
 
   function updateSingleBoxOnlineBadge() {
@@ -316,21 +320,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // DATA LOADING (SUPABASE V2 TABLES, VIEW, & RPC)
+  // DATA LOADING (SUPABASE V2 TABLES — BOX CHAT IS LAZY-LOADED PER BOX!)
   // =========================================================================
   async function loadSocialGraphAndNotifications() {
     const client = ensureSupabaseReady();
 
-    const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes, readsRes, msgSummaryRes] = await Promise.all([
+    // Box chat messages & read receipts are intentionally NOT fetched on initial site load;
+    // they load on-demand only when the user clicks into a specific Box.
+    const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
       client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at'),
       client.from('v2_boxes').select('id, name, description, accent_emoji, created_by, created_at').order('created_at', { ascending: false }),
       client.from('v2_box_members').select('box_id, user_id, role, joined_at'),
       client.from('v2_recent_boxes').select('box_id, visited_at').eq('user_id', currentUser.id).order('visited_at', { ascending: false }).limit(12),
       client.from('v2_saved_posts').select('post_id').eq('user_id', currentUser.id),
-      client.from('v2_notifications').select('id, recipient_id, actor_id, type, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
-      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false }),
-      client.from('v2_box_chat_reads').select('box_id, user_id, last_read_message_id, last_read_at'),
-      client.from('v2_box_messages').select('id, box_id, user_id, created_at').order('created_at', { ascending: false }).limit(300)
+      client.from('v2_notifications').select('id, recipient_id, actor_id, type, subtype, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
+      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
     ]);
 
     allProfilesById = new Map();
@@ -363,26 +367,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
-    allChatReadsByBox = new Map();
-    const myLastReadAtByBox = new Map();
-    (readsRes.data || []).forEach((r) => {
-      if (!allChatReadsByBox.has(r.box_id)) allChatReadsByBox.set(r.box_id, []);
-      allChatReadsByBox.get(r.box_id).push(r);
-      if (r.user_id === currentUser.id) {
-        myLastReadAtByBox.set(r.box_id, new Date(r.last_read_at).getTime());
-      }
-    });
-
-    unseenChatCountByBox = new Map();
-    (msgSummaryRes.data || []).forEach((msg) => {
-      if (!myBoxIds.has(msg.box_id) || msg.user_id === currentUser.id) return;
-      const lastReadMs = myLastReadAtByBox.get(msg.box_id) || 0;
-      const msgMs = new Date(msg.created_at).getTime();
-      if (msgMs > lastReadMs) {
-        unseenChatCountByBox.set(msg.box_id, (unseenChatCountByBox.get(msg.box_id) || 0) + 1);
-      }
-    });
-
     recentBoxVisits = (recentRes.data || []).filter((r) => myBoxIds.has(r.box_id) && allBoxesById.has(r.box_id));
     savedPostIds = new Set((savedRes.data || []).map((s) => s.post_id));
     notifications = notifRes.data || [];
@@ -392,13 +376,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateRailStats();
     renderHomeChips();
     renderRailRecentBoxes();
+    renderRailActiveBoxMates();
     refreshPresenceIndicatorsInDom();
   }
 
   async function loadAllPosts() {
     const client = ensureSupabaseReady();
 
-    const [postsRes, reactionsRes, commentsRes, profilesRes] = await Promise.all([
+    const [postsRes, reactionsRes, commentsRes, commentLikesRes, profilesRes] = await Promise.all([
       client
         .from('v2_posts')
         .select('id, user_id, box_id, content, image_url, custom_emojis, created_at, updated_at')
@@ -409,6 +394,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         .from('v2_comments_feed')
         .select('id, post_id, parent_comment_id, content, is_anonymous, created_at, public_user_id, author_username, author_avatar, is_mine')
         .order('created_at', { ascending: true }),
+      client.from('v2_comment_likes').select('comment_id, user_id'),
       client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
     ]);
 
@@ -426,10 +412,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       reactionsByPost.get(r.post_id).push(r);
     });
 
+    const likeCountByComment = new Map();
+    const myLikedCommentIds = new Set();
+    (commentLikesRes.data || []).forEach((lk) => {
+      likeCountByComment.set(lk.comment_id, (likeCountByComment.get(lk.comment_id) || 0) + 1);
+      if (lk.user_id === currentUser.id) myLikedCommentIds.add(lk.comment_id);
+    });
+
     const commentsByPost = new Map();
     (commentsRes.data || []).forEach((c) => {
+      const enriched = {
+        ...c,
+        likeCount: likeCountByComment.get(c.id) || 0,
+        likedByMe: myLikedCommentIds.has(c.id)
+      };
       if (!commentsByPost.has(c.post_id)) commentsByPost.set(c.post_id, []);
-      commentsByPost.get(c.post_id).push(c);
+      commentsByPost.get(c.post_id).push(enriched);
     });
 
     allPosts = (postsRes.data || []).map((row) => {
@@ -561,31 +559,35 @@ document.addEventListener('DOMContentLoaded', async () => {
           homeSortMode === 'algo' ? 'Box-Mates & Top Roasted Stories' : 'Latest Global Stories';
       }
       syncHomeComposerVisibility();
+      crispsController?.setVisible(homeFilterMode === 'all');
       renderHomeChips();
       renderHomeFeed();
-    } else if (targetView === 'boxes') {
-      setActiveSidebarButton('boxes');
-      topbarTitle.textContent = 'YOUR BAKSHOS';
-      if (options.hubFilter) {
-        boxHubFilter = options.hubFilter;
-      }
-      renderBoxesHub();
-    } else if (targetView === 'single-box') {
-      setActiveSidebarButton('boxes');
-      const box = allBoxesById.get(activeBoxId);
-      topbarTitle.textContent = box ? `BOX · ${box.name.toUpperCase()}` : 'BOX WORKSPACE';
-    } else if (targetView === 'notifications') {
-      setActiveSidebarButton('notifications');
-      topbarTitle.textContent = 'NOTIFICATIONS';
-      renderNotificationsView();
-    } else if (targetView === 'settings') {
-      setActiveSidebarButton('settings');
-      topbarTitle.textContent = 'SETTINGS & THEMES';
-      if (settingsCompactCookToggle) {
-        settingsCompactCookToggle.checked = compactCookEnabled;
-      }
-      if (typeof window.renderSettingsThemeGrid === 'function') {
-        window.renderSettingsThemeGrid();
+    } else {
+      crispsController?.setVisible(false);
+      if (targetView === 'boxes') {
+        setActiveSidebarButton('boxes');
+        topbarTitle.textContent = 'YOUR BAKSHOS';
+        if (options.hubFilter) {
+          boxHubFilter = options.hubFilter;
+        }
+        renderBoxesHub();
+      } else if (targetView === 'single-box') {
+        setActiveSidebarButton('boxes');
+        const box = allBoxesById.get(activeBoxId);
+        topbarTitle.textContent = box ? `BOX · ${box.name.toUpperCase()}` : 'BOX WORKSPACE';
+      } else if (targetView === 'notifications') {
+        setActiveSidebarButton('notifications');
+        topbarTitle.textContent = 'NOTIFICATIONS';
+        renderNotificationsView();
+      } else if (targetView === 'settings') {
+        setActiveSidebarButton('settings');
+        topbarTitle.textContent = 'SETTINGS & THEMES';
+        if (settingsCompactCookToggle) {
+          settingsCompactCookToggle.checked = compactCookEnabled;
+        }
+        if (typeof window.renderSettingsThemeGrid === 'function') {
+          window.renderSettingsThemeGrid();
+        }
       }
     }
 
@@ -640,15 +642,74 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     container.innerHTML = recentBoxVisits
-      .slice(0, 4)
+      .slice(0, 3)
       .map((visit) => {
         const box = allBoxesById.get(visit.box_id);
         if (!box) return '';
         return `
-          <button type="button" class="sheet-menu-btn" style="height:38px;padding:0 11px;font-size:12.5px;" data-open-box="${escapeHtml(box.id)}">
+          <button type="button" class="sheet-menu-btn" style="height:35px;padding:0 11px;font-size:12px;" data-open-box="${escapeHtml(box.id)}">
             <span>${escapeHtml(box.accent_emoji || '🥔')}</span>
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(box.name)}</span>
           </button>
+        `;
+      })
+      .join('');
+  }
+
+  function getFirstSharedBoxWith(targetUserId) {
+    for (const m of allBoxMembers) {
+      if (m.user_id === targetUserId && myBoxIds.has(m.box_id)) {
+        return allBoxesById.get(m.box_id) || null;
+      }
+    }
+    return null;
+  }
+
+  function renderRailActiveBoxMates() {
+    const listEl = document.getElementById('rail-active-chefs-list');
+    const countPill = document.getElementById('rail-active-count-pill');
+    if (!listEl) return;
+
+    if (myBoxIds.size === 0) {
+      if (countPill) countPill.textContent = '0 online';
+      listEl.innerHTML = `<p style="margin:0;color:var(--text-faint);font-size:12px;line-height:1.45;">Create or join a Box to see which crew members are online right here.</p>`;
+      return;
+    }
+
+    const activeFriends = Array.from(friendUserIds)
+      .filter((uid) => isUserActive(uid))
+      .map((uid) => {
+        const prof = allProfilesById.get(uid);
+        const sharedBox = getFirstSharedBoxWith(uid);
+        return prof ? { prof, sharedBox } : null;
+      })
+      .filter(Boolean);
+
+    if (countPill) {
+      countPill.textContent = `${activeFriends.length} active`;
+    }
+
+    if (!activeFriends.length) {
+      listEl.innerHTML = `<p style="margin:0;color:var(--text-faint);font-size:12px;line-height:1.45;">No other box-mates active right now — invite friends or toss an Alu!</p>`;
+      return;
+    }
+
+    listEl.innerHTML = activeFriends
+      .map(({ prof, sharedBox }) => {
+        const boxTag = sharedBox ? `${sharedBox.accent_emoji || '🥔'} ${sharedBox.name}` : 'Box-mate';
+        return `
+          <div class="rail-active-row">
+            <div class="rail-active-user clickable-user" data-user-card="${escapeHtml(prof.id)}">
+              ${renderAvatarMarkup(prof.username, prof.avatar_url, 'comment-avatar', prof.id)}
+              <div style="min-width:0;">
+                <strong>${escapeHtml(prof.username)}</strong>
+                <small>${escapeHtml(boxTag)}</small>
+              </div>
+            </div>
+            <button type="button" class="rail-poke-mini-btn" data-throw-alu="${escapeHtml(prof.id)}" data-alu-box="${escapeHtml(sharedBox?.id || '')}" data-alu-name="${escapeHtml(prof.username)}" title="Throw a hot Alu at ${escapeHtml(prof.username)}">
+              🥔 Toss
+            </button>
+          </div>
         `;
       })
       .join('');
@@ -723,6 +784,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div class="comment-text md-rich-body">${formatRichText(c.content)}</div>
               </div>
               <div class="comment-underbar">
+                <button type="button" class="comment-link-btn comment-like-btn ${c.likedByMe ? 'liked' : ''}" data-like-comment="${escapeHtml(c.id)}">
+                  ${c.likedByMe ? '❤️' : '♡'} ${c.likeCount > 0 ? c.likeCount : 'Like'}
+                </button>
                 <button type="button" class="comment-link-btn" data-reply-btn="${escapeHtml(post.id)}" data-root-comment="${escapeHtml(rootId)}" data-trigger-comment="${escapeHtml(c.id)}" data-reply-author="${escapeHtml(c.author_username)}">
                   Reply
                 </button>
@@ -743,9 +807,44 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     };
 
+    // Show at most 2 top-level comments by default (either most reacted/engaged or most recent!)
+    const showAllTopLevel = expandedPostComments.has(post.id) || topLevel.length <= 2;
+    let visibleTopLevel = topLevel;
+    if (!showAllTopLevel) {
+      const hasEngagement = topLevel.some(
+        (c) => (c.likeCount || 0) > 0 || (repliesMap.get(c.id)?.length || 0) > 0
+      );
+      if (hasEngagement) {
+        const picked = [...topLevel]
+          .sort((a, b) => {
+            const scoreA = (a.likeCount || 0) * 3 + (repliesMap.get(a.id)?.length || 0);
+            const scoreB = (b.likeCount || 0) * 3 + (repliesMap.get(b.id)?.length || 0);
+            if (scoreB !== scoreA) return scoreB - scoreA;
+            return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+          })
+          .slice(0, 2);
+        const pickedIds = new Set(picked.map((p) => p.id));
+        visibleTopLevel = topLevel.filter((c) => pickedIds.has(c.id));
+      } else {
+        visibleTopLevel = topLevel.slice(-2);
+      }
+    }
+
+    const hiddenTopCount = Math.max(0, topLevel.length - visibleTopLevel.length);
+    const moreCommentsBtnHtml =
+      topLevel.length > 2
+        ? `<button type="button" class="comments-more-toggle-btn" data-toggle-post-comments="${escapeHtml(post.id)}">
+             ${
+               showAllTopLevel
+                 ? '▴ Show fewer comments'
+                 : `▾ View ${hiddenTopCount} more ${hiddenTopCount === 1 ? 'comment' : 'comments'}`
+             }
+           </button>`
+        : '';
+
     return `
       <div class="comments-list">
-        ${topLevel
+        ${visibleTopLevel
           .map((root) => {
             const replies = repliesMap.get(root.id) || [];
             const isExpanded = expandedCommentThreads.has(root.id);
@@ -778,6 +877,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           })
           .join('')}
       </div>
+      ${moreCommentsBtnHtml}
     `;
   }
 
@@ -1093,8 +1193,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const enterStartedAt = performance.now();
+    showPotatoLoader(`Opening ${box.name}...`);
+
     activeBoxId = boxId;
     activeBoxSubtab = initialSubtab;
+    cancelChatEditMode();
+    closeChatActionPopover();
 
     document.getElementById('single-box-emoji').textContent = box.accent_emoji || '🥔';
     document.getElementById('single-box-name').textContent = box.name;
@@ -1129,7 +1234,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       .upsert({ user_id: currentUser.id, box_id: boxId, visited_at: nowIso }, { onConflict: 'user_id,box_id' })
       .then(() => {});
 
-    await setupBoxChatAndLoadMessages(boxId);
+    try {
+      await setupBoxChatAndLoadMessages(boxId);
+    } finally {
+      const elapsed = performance.now() - enterStartedAt;
+      window.setTimeout(() => hidePotatoLoader(0), Math.max(0, 240 - elapsed));
+    }
   }
 
   function updateSingleBoxChatUnreadPill(boxId) {
@@ -1154,9 +1264,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('box-panel-chat').hidden = tab !== 'chat';
     document.getElementById('box-panel-members').hidden = tab !== 'members';
 
-    if (tab !== 'chat' && chatGifPicker) {
-      chatGifPicker.hidden = true;
-      toggleGifPickerBtn?.classList.remove('active');
+    if (tab !== 'chat') {
+      if (chatGifPicker) {
+        chatGifPicker.hidden = true;
+        toggleGifPickerBtn?.classList.remove('active');
+      }
+      closeChatActionPopover();
     }
 
     syncMobileChatBodyClass();
@@ -1165,8 +1278,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderSingleBoxStories();
     } else if (tab === 'chat') {
       const chatList = document.getElementById('box-chat-messages');
-      if (chatList) chatList.scrollTop = chatList.scrollHeight;
-      markActiveBoxChatSeen();
+      if (chatList && chatBelowFoldUnread === 0) {
+        chatList.scrollTop = chatList.scrollHeight;
+        markActiveBoxChatSeen();
+      }
+      syncChatJumpBottomButton();
     } else if (tab === 'members') {
       renderSingleBoxMembers();
     }
@@ -1192,10 +1308,66 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // #16 REALTIME GROUP CHAT + MESSENGER SEEN / UNSEEN READ RECEIPTS
+  // #16 REALTIME GROUP CHAT + LAZY LOAD + JUMP-TO-BOTTOM + HOLD EDIT/DELETE/BUMP
   // =========================================================================
   let boxChatMessages = [];
   let activeBoxReadRows = []; // { box_id, user_id, last_read_message_id, last_read_at }
+  let chatBelowFoldUnread = 0;
+  let editingChatMsgId = null;
+  let heldActionMsgId = null;
+
+  const chatJumpBottomBtn = document.getElementById('chat-jump-bottom-btn');
+  const chatJumpUnreadBadge = document.getElementById('chat-jump-unread-badge');
+  const chatActionPopover = document.getElementById('chat-msg-action-popover');
+  const chatActionBumpBtn = document.getElementById('chat-action-bump-btn');
+  const chatActionEditBtn = document.getElementById('chat-action-edit-btn');
+  const chatActionDeleteBtn = document.getElementById('chat-action-delete-btn');
+  const chatEditBanner = document.getElementById('chat-edit-banner');
+  const boxChatInputEl = document.getElementById('box-chat-input');
+  const boxChatSendBtn = document.getElementById('box-chat-send-btn');
+
+  function isChatScrolledNearBottom(container) {
+    if (!container) return true;
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= 56;
+  }
+
+  function syncChatJumpBottomButton() {
+    if (!chatJumpBottomBtn) return;
+    const container = document.getElementById('box-chat-messages');
+    if (activeMainView !== 'single-box' || activeBoxSubtab !== 'chat' || !container) {
+      chatJumpBottomBtn.hidden = true;
+      return;
+    }
+
+    const unreadTotal = Math.max(chatBelowFoldUnread, unseenChatCountByBox.get(activeBoxId) || 0);
+    const nearBottom = isChatScrolledNearBottom(container);
+
+    if (!nearBottom || unreadTotal > 0) {
+      chatJumpBottomBtn.hidden = false;
+      if (chatJumpUnreadBadge) {
+        if (unreadTotal > 0) {
+          chatJumpUnreadBadge.textContent = `${unreadTotal > 99 ? '99+' : unreadTotal} unread`;
+          chatJumpUnreadBadge.hidden = false;
+        } else {
+          chatJumpUnreadBadge.hidden = true;
+        }
+      }
+    } else {
+      chatJumpBottomBtn.hidden = true;
+    }
+  }
+
+  function closeChatActionPopover() {
+    heldActionMsgId = null;
+    if (chatActionPopover) chatActionPopover.hidden = true;
+    document.querySelectorAll('.chat-bubble.is-held').forEach((el) => el.classList.remove('is-held'));
+  }
+
+  function cancelChatEditMode() {
+    editingChatMsgId = null;
+    if (chatEditBanner) chatEditBanner.hidden = true;
+    if (boxChatSendBtn) boxChatSendBtn.textContent = 'Send';
+  }
 
   async function markActiveBoxChatSeen() {
     if (!activeBoxId || activeMainView !== 'single-box' || activeBoxSubtab !== 'chat') return;
@@ -1205,9 +1377,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const latestMsg = boxChatMessages[boxChatMessages.length - 1];
     const nowIso = new Date(Math.max(Date.now(), new Date(latestMsg.created_at).getTime())).toISOString();
 
+    chatBelowFoldUnread = 0;
     unseenChatCountByBox.set(activeBoxId, 0);
     updateSingleBoxChatUnreadPill(activeBoxId);
     renderHomeChips();
+    syncChatJumpBottomButton();
 
     const client = ensureSupabaseReady();
     const { data } = await client
@@ -1241,18 +1415,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `<span class="seen-mini-avatar" title="Seen by ${escapeHtml(username)}">${initials}</span>`;
   }
 
-  function renderChatMessages() {
+  function renderChatMessages(options = {}) {
+    const { preserveScroll = false } = options;
     const container = document.getElementById('box-chat-messages');
     if (!container) return;
+
+    const prevScrollTop = container.scrollTop;
+    const wasNearBottom = isChatScrolledNearBottom(container);
 
     if (!boxChatMessages.length) {
       container.innerHTML = `
         <div class="empty-state" style="margin:auto;border:0;background:transparent;">
           <div style="font-size:28px;">💬</div>
           <h3>Start the Box conversation</h3>
-          <p>Messages here update live with Messenger-style Seen &amp; Unseen indicators.</p>
+          <p>Messages update live — hold any message to Bump, Edit, or Delete!</p>
         </div>
       `;
+      syncChatJumpBottomButton();
       return;
     }
 
@@ -1320,7 +1499,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           `;
         } else if (isMyLatest) {
-          // Check if any other member has read past myLatestMsg.created_at on a later message
           const anyoneSeenMyLatest = otherVisibleReads.some(
             (r) => new Date(r.last_read_at).getTime() >= new Date(msg.created_at).getTime()
           );
@@ -1329,7 +1507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             : `<div class="chat-receipt-row"><span class="chat-receipt-label">✓ Sent · Unseen</span></div>`;
         }
 
-        const mediaOnly = isStandaloneMediaMessage(msg.content);
+        const mediaOnly = isStandaloneMediaMessage(msg.content) && !msg.bumped_from_id;
 
         return `
           <div class="chat-msg ${isMine ? 'mine' : ''}">
@@ -1337,10 +1515,11 @@ document.addEventListener('DOMContentLoaded', async () => {
               ${renderAvatarMarkup(username, avatarUrl, 'comment-avatar', msg.user_id)}
             </div>
             <div class="chat-msg-col">
-              <div class="chat-bubble ${mediaOnly ? 'media-only-bubble' : ''}">
+              <div class="chat-bubble ${mediaOnly ? 'media-only-bubble' : ''}" data-chat-msg-id="${escapeHtml(msg.id)}" data-chat-msg-mine="${isMine ? '1' : '0'}" title="Hold to Bump, Edit, or Delete">
+                ${msg.bumped_from_id ? '<span class="chat-bumped-tag">🚀 Bumped</span>' : ''}
                 <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
                 <div class="chat-bubble-body md-rich-body">${formatRichText(msg.content)}</div>
-                <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}</span>
+                <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}${msg.edited_at ? '<span class="chat-edited-tag">(edited)</span>' : ''}</span>
               </div>
               ${receiptHtml}
             </div>
@@ -1349,17 +1528,41 @@ document.addEventListener('DOMContentLoaded', async () => {
       })
       .join('');
 
-    container.scrollTop = container.scrollHeight;
+    if (preserveScroll && !wasNearBottom) {
+      container.scrollTop = prevScrollTop;
+    } else {
+      container.scrollTop = container.scrollHeight;
+    }
+    syncChatJumpBottomButton();
   }
 
   async function setupBoxChatAndLoadMessages(boxId) {
     cleanupBoxRealtimeChat();
+    closeChatActionPopover();
+    cancelChatEditMode();
+
+    const chatContainer = document.getElementById('box-chat-messages');
+    if (chatContainer) {
+      chatContainer.innerHTML = `
+        <div class="chat-inline-loader" role="status">
+          <svg viewBox="0 0 120 100" aria-hidden="true">
+            <polygon points="18,42 32,26 88,26 102,42" fill="#b80000"></polygon>
+            <ellipse cx="44" cy="40" rx="13" ry="10" fill="#DD9220"></ellipse>
+            <ellipse cx="64" cy="36" rx="14" ry="11" fill="#DD9220"></ellipse>
+            <ellipse cx="80" cy="41" rx="12" ry="9.5" fill="#DD9220"></ellipse>
+            <rect x="20" y="42" width="80" height="44" rx="7" fill="#ff0000"></rect>
+          </svg>
+          <span>Loading Box chat...</span>
+        </div>
+      `;
+    }
+
     const client = ensureSupabaseReady();
 
     const [msgRes, readsRes] = await Promise.all([
       client
         .from('v2_box_messages')
-        .select('id, box_id, user_id, content, created_at')
+        .select('id, box_id, user_id, content, edited_at, bumped_from_id, created_at')
         .eq('box_id', boxId)
         .order('created_at', { ascending: true })
         .limit(120),
@@ -1369,21 +1572,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         .eq('box_id', boxId)
     ]);
 
+    if (activeBoxId !== boxId) return;
+
     activeBoxReadRows = readsRes.data || [];
     allChatReadsByBox.set(boxId, activeBoxReadRows);
+
+    const myReadRow = activeBoxReadRows.find((r) => r.user_id === currentUser.id);
+    const myLastReadMs = myReadRow?.last_read_at ? new Date(myReadRow.last_read_at).getTime() : 0;
 
     boxChatMessages = (msgRes.data || []).map((row) => ({
       id: row.id,
       box_id: row.box_id,
       user_id: row.user_id,
       content: row.content,
+      edited_at: row.edited_at || null,
+      bumped_from_id: row.bumped_from_id || null,
       created_at: row.created_at,
       profile: allProfilesById.get(row.user_id) || null
     }));
 
-    renderChatMessages();
-    if (activeBoxSubtab === 'chat') {
+    const initialUnseen = boxChatMessages.filter(
+      (m) => m.user_id !== currentUser.id && new Date(m.created_at).getTime() > myLastReadMs
+    ).length;
+
+    chatBelowFoldUnread = initialUnseen;
+    unseenChatCountByBox.set(boxId, initialUnseen);
+    updateSingleBoxChatUnreadPill(boxId);
+
+    renderChatMessages({ preserveScroll: false });
+
+    if (activeBoxSubtab === 'chat' && initialUnseen === 0) {
       await markActiveBoxChatSeen();
+    } else {
+      syncChatJumpBottomButton();
     }
 
     activeChatChannel = client
@@ -1408,18 +1629,56 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
           }
 
+          const chatEl = document.getElementById('box-chat-messages');
+          const wasAtBottom = isChatScrolledNearBottom(chatEl);
+
           boxChatMessages.push({
             ...incoming,
             profile: senderProfile || { username: 'Chef', avatar_url: null }
           });
 
-          if (activeMainView === 'single-box' && activeBoxSubtab === 'chat' && document.visibilityState !== 'hidden') {
+          if (
+            activeMainView === 'single-box' &&
+            activeBoxSubtab === 'chat' &&
+            document.visibilityState !== 'hidden' &&
+            (wasAtBottom || incoming.user_id === currentUser.id)
+          ) {
+            renderChatMessages({ preserveScroll: false });
             await markActiveBoxChatSeen();
-          } else if (incoming.user_id !== currentUser.id) {
-            unseenChatCountByBox.set(boxId, (unseenChatCountByBox.get(boxId) || 0) + 1);
-            updateSingleBoxChatUnreadPill(boxId);
+          } else {
+            if (incoming.user_id !== currentUser.id) {
+              chatBelowFoldUnread += 1;
+              unseenChatCountByBox.set(boxId, (unseenChatCountByBox.get(boxId) || 0) + 1);
+              updateSingleBoxChatUnreadPill(boxId);
+            }
+            renderChatMessages({ preserveScroll: true });
           }
-          renderChatMessages();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'v2_box_messages', filter: `box_id=eq.${boxId}` },
+        (payload) => {
+          const updated = payload.new;
+          if (!updated) return;
+          const idx = boxChatMessages.findIndex((m) => m.id === updated.id);
+          if (idx !== -1) {
+            boxChatMessages[idx] = { ...boxChatMessages[idx], ...updated };
+            renderChatMessages({ preserveScroll: true });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'v2_box_messages' },
+        (payload) => {
+          const deletedId = payload.old?.id;
+          if (!deletedId) return;
+          const beforeLen = boxChatMessages.length;
+          boxChatMessages = boxChatMessages.filter((m) => m.id !== deletedId);
+          if (boxChatMessages.length !== beforeLen) {
+            renderChatMessages({ preserveScroll: true });
+          }
         }
       )
       .on(
@@ -1433,7 +1692,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (freshReads) {
             activeBoxReadRows = freshReads;
             allChatReadsByBox.set(boxId, freshReads);
-            renderChatMessages();
+            renderChatMessages({ preserveScroll: true });
           }
         }
       )
@@ -1476,6 +1735,11 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
             <div class="member-actions">
+              ${
+                m.user_id !== currentUser.id
+                  ? `<button type="button" class="post-action" data-throw-alu="${escapeHtml(m.user_id)}" data-alu-box="${escapeHtml(activeBoxId)}" data-alu-name="${escapeHtml(username)}" title="Throw a hot Alu (Poke)">🥔 Throw Alu</button>`
+                  : ''
+              }
               <span class="role-pill">${isTargetAdmin ? '👑 ADMIN' : 'MEMBER'}</span>
               ${
                 amIAdmin && !isTargetAdmin
@@ -1547,6 +1811,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const mutualLabel = document.getElementById('profile-modal-mutual-label');
     const mutualList = document.getElementById('profile-modal-mutual-list');
     const inviteRow = document.getElementById('profile-modal-invite-row');
+    const pokeRow = document.getElementById('profile-modal-poke-row');
+    const pokeBtn = document.getElementById('profile-throw-alu-btn');
     const selfRow = document.getElementById('profile-modal-self-row');
     const inviteSelect = document.getElementById('profile-invite-box-select');
     const inviteBtn = document.getElementById('profile-invite-send-btn');
@@ -1554,10 +1820,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (targetUserId === currentUser.id) {
       mutualWrap.hidden = true;
       inviteRow.hidden = true;
+      if (pokeRow) pokeRow.hidden = true;
       selfRow.hidden = false;
     } else {
       selfRow.hidden = true;
       mutualWrap.hidden = false;
+      const isBoxMate = friendUserIds.has(targetUserId);
+      if (pokeRow) {
+        pokeRow.hidden = !isBoxMate;
+        if (pokeBtn) {
+          pokeBtn.textContent = `🥔 Throw Hot Alu at ${profile.username}!`;
+        }
+      }
 
       // Compute Mutual Friends (Box-mates in common) + Mutual Boxes (#16 Discord-style max 3 shown + "+N more mutual")
       const targetBoxIds = new Set(
@@ -1739,8 +2013,53 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // #4 NOTIFICATIONS VIEW & REALTIME LISTENER
+  // POTATO-THEMED POKE ("🥔 THROW HOT ALU") + NOTIFICATIONS VIEW & 3-DOT MENU
   // =========================================================================
+  async function throwHotAlu(targetUserId, targetUsername, preferredBoxId = null) {
+    if (!targetUserId || targetUserId === currentUser.id) return;
+    if (!friendUserIds.has(targetUserId)) {
+      showToast('Share at least one Box together to throw hot Alus at each other!');
+      return;
+    }
+
+    const cooldownMsg = checkClientShieldCooldown(
+      `throw-alu-${targetUserId}`,
+      15000,
+      `Baksho Shield: Let the last Alu cool down before tossing another at ${targetUsername || 'them'}`
+    );
+    if (cooldownMsg) {
+      showToast(cooldownMsg);
+      return;
+    }
+
+    const sharedBox =
+      (preferredBoxId && myBoxIds.has(preferredBoxId) ? allBoxesById.get(preferredBoxId) : null) ||
+      getFirstSharedBoxWith(targetUserId);
+
+    const resolvedName =
+      targetUsername || allProfilesById.get(targetUserId)?.username || 'your box-mate';
+
+    const client = ensureSupabaseReady();
+    const { error } = await client.from('v2_notifications').insert({
+      recipient_id: targetUserId,
+      actor_id: currentUser.id,
+      type: 'reaction',
+      subtype: 'alu_poke',
+      box_id: sharedBox?.id || null,
+      summary: sharedBox
+        ? `🥔🔥 ${currentUser.username} threw a sizzling hot Alu at you in "${sharedBox.name}"!`
+        : `🥔🔥 ${currentUser.username} threw a sizzling hot Alu at you!`
+    });
+
+    if (error) {
+      showToast(error.message || 'Could not throw Alu right now.');
+      return;
+    }
+
+    markClientShieldAction(`throw-alu-${targetUserId}`);
+    showToast(`🥔🔥 Threw a hot Alu at ${resolvedName}!`);
+  }
+
   function renderNotificationsView() {
     const listEl = document.getElementById('notifications-list');
     if (!listEl) return;
@@ -1750,7 +2069,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="empty-state">
           <div style="font-size:30px;">🔔</div>
           <h3>All caught up</h3>
-          <p>Reactions, replies, and Box invitations will appear right here.</p>
+          <p>Reactions, replies, hot Alu tosses, and Box invitations will appear right here.</p>
         </div>
       `;
       return;
@@ -1769,7 +2088,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           box_accept: '🎉',
           box_admin: '👑'
         };
-        const icon = iconMap[n.type] || '🥔';
+        const subtypeIconMap = {
+          alu_poke: '🥔',
+          crisp_react: '✨',
+          chat_bump: '🚀'
+        };
+        const icon = (n.subtype && subtypeIconMap[n.subtype]) || iconMap[n.type] || '🥔';
+        const isMenuOpen = openNotifMenuId === n.id;
+        const actorName = n.actor_id ? allProfilesById.get(n.actor_id)?.username || 'Chef' : 'Chef';
 
         return `
           <div class="notif-card ${n.is_read ? '' : 'unread'}" data-notif-id="${escapeHtml(n.id)}">
@@ -1785,12 +2111,25 @@ document.addEventListener('DOMContentLoaded', async () => {
                 isPendingBoxInvite
                   ? `<button type="button" class="button button-dark" style="min-height:34px;padding:0 12px;" data-accept-invite="${escapeHtml(n.invite_id)}" data-invite-box="${escapeHtml(n.box_id || '')}" data-inviter="${escapeHtml(n.actor_id || '')}">Accept</button>
                      <button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-decline-invite="${escapeHtml(n.invite_id)}">Decline</button>`
+                  : n.subtype === 'alu_poke' && n.actor_id && friendUserIds.has(n.actor_id)
+                  ? `<button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-throw-alu="${escapeHtml(n.actor_id)}" data-alu-box="${escapeHtml(n.box_id || '')}" data-alu-name="${escapeHtml(actorName)}">🥔 Throw Alu Back</button>`
                   : n.box_id && myBoxIds.has(n.box_id)
                   ? `<button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-open-box="${escapeHtml(n.box_id)}">Open Box</button>`
                   : n.post_id
                   ? `<button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-jump-post="${escapeHtml(n.post_id)}">View Story</button>`
                   : ''
               }
+              <div class="notif-more-wrap">
+                <button type="button" class="notif-dots-btn ${isMenuOpen ? 'is-open' : ''}" data-notif-menu-btn="${escapeHtml(n.id)}" title="Notification options" aria-label="Notification options">⋯</button>
+                <div class="notif-dropdown-menu" data-notif-menu="${escapeHtml(n.id)}" ${isMenuOpen ? '' : 'hidden'}>
+                  <button type="button" class="notif-dropdown-item" data-notif-mark-read="${escapeHtml(n.id)}">
+                    ✓ ${n.is_read ? 'Marked read' : 'Mark as read'}
+                  </button>
+                  <button type="button" class="notif-dropdown-item danger" data-notif-delete="${escapeHtml(n.id)}">
+                    🗑️ Delete
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         `;
@@ -2041,9 +2380,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Send Realtime Box Chat Message + Discord-Style Tenor GIFs & Stickers (#16)
-  async function sendBoxChatMessageContent(rawText) {
+  // Send Realtime Box Chat Message + Multiline Ctrl+Enter + Long-Press Edit/Delete/Bump + Unread Jump (#16)
+  function autoResizeChatInput() {
+    if (!boxChatInputEl) return;
+    boxChatInputEl.style.height = 'auto';
+    boxChatInputEl.style.height = `${Math.min(112, Math.max(40, boxChatInputEl.scrollHeight))}px`;
+  }
+
+  async function sendBoxChatMessageContent(rawText, options = {}) {
     if (!activeBoxId) return false;
+    const { bumpedFromId = null } = options;
     const text = String(rawText || '').trim();
     if (!text) return false;
 
@@ -2060,9 +2406,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       .insert({
         box_id: activeBoxId,
         user_id: currentUser.id,
-        content: text
+        content: text,
+        bumped_from_id: bumpedFromId
       })
-      .select('id, box_id, user_id, content, created_at')
+      .select('id, box_id, user_id, content, edited_at, bumped_from_id, created_at')
       .single();
 
     if (error) {
@@ -2071,6 +2418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     recentChatSendTimes.push(Date.now());
+    chatBelowFoldUnread = 0;
 
     if (data && !boxChatMessages.some((m) => m.id === data.id)) {
       boxChatMessages.push({
@@ -2081,23 +2429,281 @@ document.addEventListener('DOMContentLoaded', async () => {
           avatar_url: currentUser.userImageUrl
         }
       });
-      renderChatMessages();
+      renderChatMessages({ preserveScroll: false });
     }
+    await markActiveBoxChatSeen();
     return true;
   }
 
+  boxChatInputEl?.addEventListener('input', autoResizeChatInput);
+
+  boxChatInputEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      const start =
+        typeof boxChatInputEl.selectionStart === 'number'
+          ? boxChatInputEl.selectionStart
+          : boxChatInputEl.value.length;
+      const end =
+        typeof boxChatInputEl.selectionEnd === 'number'
+          ? boxChatInputEl.selectionEnd
+          : boxChatInputEl.value.length;
+      boxChatInputEl.value = `${boxChatInputEl.value.slice(0, start)}\n${boxChatInputEl.value.slice(end)}`;
+      boxChatInputEl.selectionStart = boxChatInputEl.selectionEnd = start + 1;
+      autoResizeChatInput();
+      boxChatInputEl.scrollTop = boxChatInputEl.scrollHeight;
+    } else if (e.key === 'Enter' && e.shiftKey) {
+      requestAnimationFrame(autoResizeChatInput);
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      document.getElementById('box-chat-form')?.requestSubmit();
+    } else if (e.key === 'Escape' && editingChatMsgId) {
+      e.preventDefault();
+      cancelChatEditMode();
+      boxChatInputEl.value = '';
+      autoResizeChatInput();
+    }
+  });
+
+  document.getElementById('chat-cancel-edit-btn')?.addEventListener('click', () => {
+    cancelChatEditMode();
+    if (boxChatInputEl) {
+      boxChatInputEl.value = '';
+      autoResizeChatInput();
+    }
+  });
+
   document.getElementById('box-chat-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!activeBoxId) return;
-    const input = document.getElementById('box-chat-input');
-    const text = input.value.trim();
+    if (!activeBoxId || !boxChatInputEl) return;
+    const text = boxChatInputEl.value.trim();
     if (!text) return;
 
-    input.value = '';
+    if (editingChatMsgId) {
+      const targetMsgId = editingChatMsgId;
+      const editedIso = new Date().toISOString();
+      const client = ensureSupabaseReady();
+      const { data, error } = await client
+        .from('v2_box_messages')
+        .update({ content: text, edited_at: editedIso })
+        .eq('id', targetMsgId)
+        .eq('user_id', currentUser.id)
+        .select('id, content, edited_at')
+        .maybeSingle();
+
+      if (error) {
+        showToast(error.message || 'Could not edit message.');
+        return;
+      }
+
+      const idx = boxChatMessages.findIndex((m) => m.id === targetMsgId);
+      if (idx !== -1) {
+        boxChatMessages[idx] = {
+          ...boxChatMessages[idx],
+          content: data?.content || text,
+          edited_at: data?.edited_at || editedIso
+        };
+      }
+      cancelChatEditMode();
+      boxChatInputEl.value = '';
+      autoResizeChatInput();
+      renderChatMessages({ preserveScroll: true });
+      showToast('Message updated.');
+      return;
+    }
+
+    boxChatInputEl.value = '';
+    autoResizeChatInput();
     const ok = await sendBoxChatMessageContent(text);
     if (!ok) {
-      input.value = text;
+      boxChatInputEl.value = text;
+      autoResizeChatInput();
     }
+  });
+
+  const chatMessagesScrollEl = document.getElementById('box-chat-messages');
+  chatMessagesScrollEl?.addEventListener('scroll', () => {
+    closeChatActionPopover();
+    if (
+      activeMainView === 'single-box' &&
+      activeBoxSubtab === 'chat' &&
+      isChatScrolledNearBottom(chatMessagesScrollEl)
+    ) {
+      if (chatBelowFoldUnread > 0 || (unseenChatCountByBox.get(activeBoxId) || 0) > 0) {
+        markActiveBoxChatSeen();
+      } else {
+        syncChatJumpBottomButton();
+      }
+    } else {
+      syncChatJumpBottomButton();
+    }
+  });
+
+  chatJumpBottomBtn?.addEventListener('click', () => {
+    if (!chatMessagesScrollEl) return;
+    chatMessagesScrollEl.scrollTo({ top: chatMessagesScrollEl.scrollHeight, behavior: 'smooth' });
+    markActiveBoxChatSeen();
+  });
+
+  function openChatActionPopoverForBubble(bubbleEl) {
+    if (!bubbleEl || !chatActionPopover) return;
+    const msgId = bubbleEl.dataset.chatMsgId;
+    const targetMsg = boxChatMessages.find((m) => m.id === msgId);
+    const shellEl = bubbleEl.closest('.box-chat-shell');
+    if (!targetMsg || !shellEl) return;
+
+    closeChatActionPopover();
+    heldActionMsgId = targetMsg.id;
+    bubbleEl.classList.add('is-held');
+
+    const isMine = targetMsg.user_id === currentUser.id;
+    if (chatActionBumpBtn) chatActionBumpBtn.hidden = false;
+    if (chatActionEditBtn) {
+      chatActionEditBtn.hidden = !isMine || isStandaloneMediaMessage(targetMsg.content);
+    }
+    if (chatActionDeleteBtn) chatActionDeleteBtn.hidden = !isMine;
+
+    chatActionPopover.hidden = false;
+
+    const shellRect = shellEl.getBoundingClientRect();
+    const bubbleRect = bubbleEl.getBoundingClientRect();
+    const popRect = chatActionPopover.getBoundingClientRect();
+
+    let topPx = bubbleRect.top - shellRect.top - popRect.height - 6;
+    if (topPx < 8) {
+      topPx = Math.min(
+        shellRect.height - popRect.height - 64,
+        Math.max(8, bubbleRect.bottom - shellRect.top + 6)
+      );
+    }
+
+    let leftPx = isMine
+      ? bubbleRect.right - shellRect.left - popRect.width
+      : bubbleRect.left - shellRect.left;
+    leftPx = Math.max(10, Math.min(shellRect.width - popRect.width - 10, leftPx));
+
+    chatActionPopover.style.top = `${Math.round(topPx)}px`;
+    chatActionPopover.style.left = `${Math.round(leftPx)}px`;
+  }
+
+  let chatHoldTimer = null;
+  let chatHoldStartX = 0;
+  let chatHoldStartY = 0;
+  let chatDidTriggerHold = false;
+
+  chatMessagesScrollEl?.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('a')) return;
+    const bubble = e.target.closest('.chat-bubble[data-chat-msg-id]');
+    if (!bubble) return;
+
+    chatDidTriggerHold = false;
+    chatHoldStartX = e.clientX;
+    chatHoldStartY = e.clientY;
+    window.clearTimeout(chatHoldTimer);
+    chatHoldTimer = window.setTimeout(() => {
+      chatDidTriggerHold = true;
+      openChatActionPopoverForBubble(bubble);
+    }, 420);
+  });
+
+  chatMessagesScrollEl?.addEventListener('pointermove', (e) => {
+    if (!chatHoldTimer) return;
+    if (Math.hypot(e.clientX - chatHoldStartX, e.clientY - chatHoldStartY) > 12) {
+      window.clearTimeout(chatHoldTimer);
+      chatHoldTimer = null;
+    }
+  });
+
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((evtName) => {
+    chatMessagesScrollEl?.addEventListener(evtName, () => {
+      window.clearTimeout(chatHoldTimer);
+      chatHoldTimer = null;
+    });
+  });
+
+  chatMessagesScrollEl?.addEventListener(
+    'click',
+    (e) => {
+      if (chatDidTriggerHold) {
+        e.preventDefault();
+        e.stopPropagation();
+        chatDidTriggerHold = false;
+      }
+    },
+    true
+  );
+
+  chatMessagesScrollEl?.addEventListener('contextmenu', (e) => {
+    const bubble = e.target.closest('.chat-bubble[data-chat-msg-id]');
+    if (!bubble) return;
+    e.preventDefault();
+    openChatActionPopoverForBubble(bubble);
+  });
+
+  chatActionBumpBtn?.addEventListener('click', async () => {
+    const targetMsg = boxChatMessages.find((m) => m.id === heldActionMsgId);
+    closeChatActionPopover();
+    if (!targetMsg || !activeBoxId) return;
+
+    const ok = await sendBoxChatMessageContent(targetMsg.content, { bumpedFromId: targetMsg.id });
+    if (!ok) return;
+
+    if (targetMsg.user_id !== currentUser.id) {
+      const box = allBoxesById.get(activeBoxId);
+      await ensureSupabaseReady().from('v2_notifications').insert({
+        recipient_id: targetMsg.user_id,
+        actor_id: currentUser.id,
+        type: 'comment',
+        subtype: 'chat_bump',
+        box_id: activeBoxId,
+        summary: `🚀 ${currentUser.username} bumped your message in "${box?.name || 'Box chat'}"!`
+      });
+    }
+    showToast('🚀 Message bumped to bottom!');
+  });
+
+  chatActionEditBtn?.addEventListener('click', () => {
+    const targetMsg = boxChatMessages.find((m) => m.id === heldActionMsgId);
+    closeChatActionPopover();
+    if (!targetMsg || targetMsg.user_id !== currentUser.id || !boxChatInputEl) return;
+
+    editingChatMsgId = targetMsg.id;
+    if (chatEditBanner) chatEditBanner.hidden = false;
+    if (boxChatSendBtn) boxChatSendBtn.textContent = 'Save';
+    boxChatInputEl.value = targetMsg.content;
+    autoResizeChatInput();
+    boxChatInputEl.focus();
+    boxChatInputEl.selectionStart = boxChatInputEl.selectionEnd = boxChatInputEl.value.length;
+  });
+
+  chatActionDeleteBtn?.addEventListener('click', async () => {
+    const targetMsg = boxChatMessages.find((m) => m.id === heldActionMsgId);
+    closeChatActionPopover();
+    if (!targetMsg || targetMsg.user_id !== currentUser.id) return;
+
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_box_messages')
+      .delete()
+      .eq('id', targetMsg.id)
+      .eq('user_id', currentUser.id);
+
+    if (error) {
+      showToast(error.message || 'Could not delete message.');
+      return;
+    }
+
+    boxChatMessages = boxChatMessages.filter((m) => m.id !== targetMsg.id);
+    if (editingChatMsgId === targetMsg.id) {
+      cancelChatEditMode();
+      if (boxChatInputEl) {
+        boxChatInputEl.value = '';
+        autoResizeChatInput();
+      }
+    }
+    renderChatMessages({ preserveScroll: true });
+    showToast('Message deleted.');
   });
 
   async function fetchTenorMedia(queryText = '') {
@@ -2405,6 +3011,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       editProfileDialog.close();
       await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+      crispsController?.refresh();
       rerenderActiveFeeds();
       if (activeMainView === 'single-box' && activeBoxSubtab === 'chat') {
         renderChatMessages();
@@ -2880,12 +3487,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('All notifications marked read.');
   });
 
-  // Invite button inside Floating Profile Card (#16)
+  // Invite & Throw Hot Alu buttons inside Floating Profile Card (#16)
   document.getElementById('profile-invite-send-btn')?.addEventListener('click', async () => {
     const boxId = document.getElementById('profile-invite-box-select')?.value;
     const name = document.getElementById('profile-modal-name')?.textContent || 'Chef';
     if (!profileModalTargetUserId || !boxId) return;
     await sendBoxInvite(profileModalTargetUserId, name, boxId);
+  });
+
+  document.getElementById('profile-throw-alu-btn')?.addEventListener('click', async () => {
+    if (!profileModalTargetUserId) return;
+    const name = document.getElementById('profile-modal-name')?.textContent || 'Chef';
+    await throwHotAlu(profileModalTargetUserId, name, null);
   });
 
   // Facebook-style desktop hover reaction tray (plus click toggle for touch/mobile)
@@ -2924,10 +3537,81 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Delegated clicks across dynamic cards, trays, nested comments, invites, & user avatars
   document.addEventListener('click', async (e) => {
+    // Close held chat message popover if clicking outside
+    if (heldActionMsgId && !e.target.closest('#chat-msg-action-popover')) {
+      closeChatActionPopover();
+    }
+
+    // Close open notification 3-dot dropdown if clicking outside
+    if (openNotifMenuId && !e.target.closest('.notif-more-wrap')) {
+      openNotifMenuId = null;
+      if (activeMainView === 'notifications') renderNotificationsView();
+    }
+
     // Close open reaction tray if clicking outside
     if (openReactionTrayPostId && !e.target.closest('.reaction-control')) {
       openReactionTrayPostId = null;
       document.querySelectorAll('.reaction-tray').forEach((t) => { t.hidden = true; });
+    }
+
+    // Notification 3-dot ("⋯") menu toggle & actions
+    const notifMenuBtn = e.target.closest('[data-notif-menu-btn]');
+    if (notifMenuBtn) {
+      const nid = notifMenuBtn.dataset.notifMenuBtn;
+      openNotifMenuId = openNotifMenuId === nid ? null : nid;
+      renderNotificationsView();
+      return;
+    }
+
+    const notifMarkReadBtn = e.target.closest('[data-notif-mark-read]');
+    if (notifMarkReadBtn) {
+      const nid = notifMarkReadBtn.dataset.notifMarkRead;
+      const client = ensureSupabaseReady();
+      await client
+        .from('v2_notifications')
+        .update({ is_read: true })
+        .eq('id', nid)
+        .eq('recipient_id', currentUser.id);
+      notifications.forEach((n) => {
+        if (n.id === nid) n.is_read = true;
+      });
+      openNotifMenuId = null;
+      updateNotificationBadge();
+      renderNotificationsView();
+      showToast('Notification marked as read.');
+      return;
+    }
+
+    const notifDeleteBtn = e.target.closest('[data-notif-delete]');
+    if (notifDeleteBtn) {
+      const nid = notifDeleteBtn.dataset.notifDelete;
+      const client = ensureSupabaseReady();
+      const { error } = await client
+        .from('v2_notifications')
+        .delete()
+        .eq('id', nid)
+        .eq('recipient_id', currentUser.id);
+      if (error) {
+        showToast(error.message || 'Could not delete notification.');
+        return;
+      }
+      notifications = notifications.filter((n) => n.id !== nid);
+      openNotifMenuId = null;
+      updateNotificationBadge();
+      renderNotificationsView();
+      showToast('Notification deleted.');
+      return;
+    }
+
+    // Potato-themed Poke ("🥔 Throw Hot Alu")
+    const throwAluBtn = e.target.closest('[data-throw-alu]');
+    if (throwAluBtn) {
+      await throwHotAlu(
+        throwAluBtn.dataset.throwAlu,
+        throwAluBtn.dataset.aluName || 'Chef',
+        throwAluBtn.dataset.aluBox || null
+      );
+      return;
     }
 
     // YouTube Home chips
@@ -3125,6 +3809,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    // Expand / Collapse Top-Level Comments Beyond 2 Default Preview
+    const togglePostCommentsBtn = e.target.closest('[data-toggle-post-comments]');
+    if (togglePostCommentsBtn) {
+      const pid = togglePostCommentsBtn.dataset.togglePostComments;
+      if (expandedPostComments.has(pid)) {
+        expandedPostComments.delete(pid);
+      } else {
+        expandedPostComments.add(pid);
+      }
+      rerenderActiveFeeds();
+      return;
+    }
+
+    // Like / Unlike a Comment (Boosts Top-Reacted 2-Comment Preview)
+    const likeCommentBtn = e.target.closest('[data-like-comment]');
+    if (likeCommentBtn) {
+      const cid = likeCommentBtn.dataset.likeComment;
+      await toggleCommentLike(cid);
+      return;
+    }
+
     // Expand / Collapse Nested Replies (#1)
     const toggleRepliesBtn = e.target.closest('[data-toggle-replies]');
     if (toggleRepliesBtn) {
@@ -3305,6 +4010,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     rerenderActiveFeeds();
   }
 
+  async function toggleCommentLike(commentId) {
+    if (!commentId) return;
+    let targetComment = null;
+    for (const p of allPosts) {
+      const found = (p.comments || []).find((c) => c.id === commentId);
+      if (found) {
+        targetComment = found;
+        break;
+      }
+    }
+    if (!targetComment) return;
+
+    const client = ensureSupabaseReady();
+    if (targetComment.likedByMe) {
+      await client
+        .from('v2_comment_likes')
+        .delete()
+        .eq('comment_id', commentId)
+        .eq('user_id', currentUser.id);
+    } else {
+      const { error } = await client
+        .from('v2_comment_likes')
+        .upsert({ comment_id: commentId, user_id: currentUser.id }, { onConflict: 'comment_id,user_id' });
+      if (error) {
+        showToast(error.message || 'Could not like comment.');
+        return;
+      }
+    }
+
+    await loadAllPosts();
+    rerenderActiveFeeds();
+  }
+
   async function toggleSavePost(postId) {
     const client = ensureSupabaseReady();
     if (savedPostIds.has(postId)) {
@@ -3453,7 +4191,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   // INITIAL BOOT & DEEP-LINK HANDLING (`?post=<uuid>`)
   // =========================================================================
   try {
+    crispsController =
+      typeof window.initBakshoCrisps === 'function'
+        ? window.initBakshoCrisps({
+            currentUser,
+            getProfileById: (id) => allProfilesById.get(id),
+            isFriendUser: (id) => friendUserIds.has(id),
+            openUserProfileCard,
+            showToast
+          })
+        : null;
+
     await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+    await crispsController?.refresh();
     setupNotificationsRealtime();
     setupGlobalPresenceAndHeartbeat();
 

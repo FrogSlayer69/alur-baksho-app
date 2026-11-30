@@ -302,6 +302,17 @@
           </button>
         </div>
 
+        <!-- 24-Hour Potato-Themed "Hot Crisps" Strip (Facebook-style 24h Stories) -->
+        <section id="crisps-strip-section" class="crisps-strip-section" aria-label="Hot Crisps (24-hour stories)">
+          <button type="button" id="crisps-scroll-prev" class="crisps-nav-arrow crisps-nav-prev" aria-label="Scroll crisps left" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
+          <div id="crisps-track" class="crisps-track" role="list"></div>
+          <button type="button" id="crisps-scroll-next" class="crisps-nav-arrow crisps-nav-next" aria-label="Scroll crisps right" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </section>
+
         <!-- Compact Facebook-style "Let me cook" trigger (Default on Home so posts appear first!) -->
         <div id="let-me-cook-bar" class="let-me-cook-bar">
           <span class="avatar-presence-wrap">
@@ -589,6 +600,22 @@
           <div class="box-chat-shell">
             <div id="box-chat-messages" class="box-chat-messages" aria-live="polite"></div>
 
+            <!-- Unread / Scrolled-Up Jump-to-Bottom Arrow + Unread Count -->
+            <button type="button" id="chat-jump-bottom-btn" class="chat-jump-bottom-btn" hidden aria-label="Jump to latest messages">
+              <span id="chat-jump-unread-badge" class="chat-jump-unread-badge" hidden>0 unread</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14"></path>
+                <path d="m19 12-7 7-7-7"></path>
+              </svg>
+            </button>
+
+            <!-- Long-Press Hold Message Action Popover (Bump / Edit / Delete) -->
+            <div id="chat-msg-action-popover" class="chat-msg-action-popover" hidden role="menu">
+              <button type="button" id="chat-action-bump-btn" class="chat-pop-btn" role="menuitem">🚀 Bump</button>
+              <button type="button" id="chat-action-edit-btn" class="chat-pop-btn" role="menuitem">✏️ Edit</button>
+              <button type="button" id="chat-action-delete-btn" class="chat-pop-btn danger" role="menuitem">🗑️ Delete</button>
+            </div>
+
             <!-- Discord-Style Tenor GIF & Sticker Picker -->
             <div id="chat-gif-picker" class="gif-picker-drawer" hidden>
               <div class="gif-picker-header">
@@ -618,10 +645,16 @@
               <div id="gif-results-grid" class="gif-results-grid" aria-live="polite"></div>
             </div>
 
+            <!-- Editing Message Banner -->
+            <div id="chat-edit-banner" class="chat-edit-banner" hidden>
+              <span>✏️ Editing your message</span>
+              <button type="button" id="chat-cancel-edit-btn" class="comment-link-btn">Cancel</button>
+            </div>
+
             <form id="box-chat-form" class="box-chat-form" novalidate>
               <button type="button" id="toggle-gif-picker-btn" class="chat-gif-trigger-btn" title="Send Tenor GIF or Sticker">GIF</button>
-              <input type="text" id="box-chat-input" placeholder="Message (**bold**, `code`, links, or GIFs)..." maxlength="2000" autocomplete="off">
-              <button type="submit" class="button button-dark" style="min-height:38px;padding:0 15px;">Send</button>
+              <textarea id="box-chat-input" rows="1" placeholder="Message (Enter to send · Ctrl+Enter for next line)..." maxlength="2000"></textarea>
+              <button type="submit" id="box-chat-send-btn" class="button button-dark" style="min-height:38px;padding:0 15px;">Send</button>
             </form>
           </div>
         </div>
@@ -810,10 +843,21 @@
         </div>
       </section>
 
-      <section class="rail-profile-card" style="text-align:left;">
+      <section class="rail-profile-card rail-fixed-card" style="text-align:left;">
         <span class="rail-card-kicker">QUICK JUMP</span>
         <h3 style="margin:6px 0 10px;font-size:14.5px;">Recently Visited Boxes</h3>
         <div id="rail-recent-boxes-list" style="display:grid;gap:7px;"></div>
+      </section>
+
+      <section class="rail-profile-card rail-active-crew-card" style="text-align:left;" aria-label="Active box-mates">
+        <div class="rail-active-header">
+          <div>
+            <span class="rail-card-kicker">LIVE IN YOUR BOXES</span>
+            <h3 style="margin:4px 0 0;font-size:14.5px;">Active Box-Mates</h3>
+          </div>
+          <span id="rail-active-count-pill" class="presence-status-pill online">0 online</span>
+        </div>
+        <div id="rail-active-chefs-list" class="rail-active-chefs-scroll"></div>
       </section>
     </aside>
   </div>
@@ -853,6 +897,12 @@
       <div id="profile-modal-mutual-wrap" class="mutual-section">
         <span id="profile-modal-mutual-label" class="rizz-kicker">MUTUAL FRIENDS &amp; BOXES</span>
         <div id="profile-modal-mutual-list" class="mutual-list"></div>
+      </div>
+
+      <div id="profile-modal-poke-row" style="margin-top:12px;" hidden>
+        <button type="button" id="profile-throw-alu-btn" class="button button-outline" style="width:100%;">
+          🥔 Throw Hot Alu!
+        </button>
       </div>
 
       <div id="profile-modal-invite-row" class="profile-invite-row">
@@ -1179,6 +1229,166 @@
     </form>
   </dialog>
 
+  <!-- ====================================================================
+       MODAL 8: 24-HOUR HOT CRISP STUDIO EDITOR (FACEBOOK-STYLE STORY CREATOR)
+       ==================================================================== -->
+  <dialog id="crisp-editor-dialog" class="app-dialog crisp-editor-modal" aria-labelledby="crisp-editor-title">
+    <div class="dialog-heading" style="margin-bottom:12px;">
+      <div>
+        <span class="eyebrow">24-HOUR HOT CRISP STUDIO</span>
+        <h2 id="crisp-editor-title">Fry a Crisp</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="crisp-editor-dialog" aria-label="Close Crisp studio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+
+    <div class="crisp-studio-layout">
+      <!-- Interactive 9:16 Canvas Stage -->
+      <div class="crisp-stage-wrap">
+        <div id="crisp-editor-stage" class="crisp-stage crisp-bg-sunset-roast">
+          <img id="crisp-stage-photo" class="crisp-stage-photo fit-cover" alt="" hidden>
+          <div id="crisp-stage-overlays" class="crisp-stage-overlays"></div>
+          <span class="crisp-stage-hint">Drag text or stickers anywhere on your Crisp</span>
+        </div>
+      </div>
+
+      <!-- Rich Creation Controls (Photo, Backgrounds, Text Styles, Emoji & Tenor Stickers) -->
+      <div class="crisp-controls-col">
+        <div class="crisp-tool-row">
+          <input type="file" id="crisp-photo-input" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+          <label for="crisp-photo-input" class="button button-outline" style="min-height:36px;padding:0 12px;font-size:12px;cursor:pointer;">
+            📷 Photo
+          </label>
+          <button type="button" id="crisp-fit-toggle-btn" class="button button-outline" style="min-height:36px;padding:0 11px;font-size:12px;" hidden>
+            Fit: Cover
+          </button>
+          <button type="button" id="crisp-clear-photo-btn" class="button button-outline" style="min-height:36px;padding:0 11px;font-size:12px;" hidden>
+            ✕ Photo
+          </button>
+          <button type="button" id="crisp-add-text-btn" class="button button-dark" style="min-height:36px;padding:0 13px;font-size:12px;">
+            Aa Add Text
+          </button>
+        </div>
+
+        <!-- Background Gradients -->
+        <div>
+          <span class="field-label" style="margin-top:0;font-size:11px;">Backdrop vibe</span>
+          <div id="crisp-bg-swatches" class="crisp-bg-swatches">
+            <button type="button" class="crisp-bg-dot active crisp-bg-sunset-roast" data-crisp-bg="sunset-roast" title="Sunset Roast"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-crimson-chili" data-crisp-bg="crimson-chili" title="Crimson Chili"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-golden-alu" data-crisp-bg="golden-alu" title="Golden Alu"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-matcha-garden" data-crisp-bg="matcha-garden" title="Matcha Garden"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-midnight-neon" data-crisp-bg="midnight-neon" title="Midnight Neon"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-ocean-breeze" data-crisp-bg="ocean-breeze" title="Ocean Breeze"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-plum-dream" data-crisp-bg="plum-dream" title="Plum Dream"></button>
+            <button type="button" class="crisp-bg-dot crisp-bg-espresso-dark" data-crisp-bg="espresso-dark" title="Roasted Dark"></button>
+          </div>
+        </div>
+
+        <!-- Selected Layer Inspector (Text / Sticker Size, Font, Color, Pill, Delete) -->
+        <div id="crisp-layer-inspector" class="crisp-layer-inspector" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong id="crisp-inspector-label" style="font-size:12px;">Selected Layer</strong>
+            <button type="button" id="crisp-delete-layer-btn" class="comment-link-btn danger">🗑️ Remove</button>
+          </div>
+
+          <div id="crisp-text-controls" style="display:grid;gap:7px;margin-top:6px;">
+            <input type="text" id="crisp-layer-text-input" class="dialog-input" style="margin-top:0;padding:8px 10px;font-size:13px;" maxlength="140" placeholder="Type your Crisp caption...">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="sort-pill active" data-crisp-font="sans">Clean</button>
+              <button type="button" class="sort-pill" data-crisp-font="display">Bold</button>
+              <button type="button" class="sort-pill" data-crisp-font="serif">Serif</button>
+              <button type="button" class="sort-pill" data-crisp-font="mono">Mono</button>
+              <button type="button" class="sort-pill" id="crisp-cycle-pill-btn">Pill: Glass</button>
+            </div>
+            <div id="crisp-color-dots" style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="crisp-color-dot active" data-crisp-color="#ffffff" style="background:#ffffff;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#181210" style="background:#181210;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#ffd43b" style="background:#ffd43b;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#ff4d4f" style="background:#ff4d4f;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#69db7c" style="background:#69db7c;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#74c0fc" style="background:#74c0fc;"></button>
+              <button type="button" class="crisp-color-dot" data-crisp-color="#f783ac" style="background:#f783ac;"></button>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
+            <span style="font-size:11px;color:var(--text-muted);font-weight:700;">Size</span>
+            <input type="range" id="crisp-layer-scale-range" min="65" max="210" value="100" style="flex:1;">
+          </div>
+        </div>
+
+        <!-- Quick Stickers & Tenor Sticker Search -->
+        <div class="crisp-stickers-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span class="field-label" style="margin-top:0;font-size:11px;">Stickers &amp; Vibes</span>
+          </div>
+          <div class="crisp-emoji-stickers">
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🥔">🥔</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🔥">🔥</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🌶️">🌶️</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="💀">💀</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="😂">😂</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="❤️">❤️</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="✨">✨</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="👑">👑</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="😎">😎</button>
+            <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🎉">🎉</button>
+          </div>
+          <input type="search" id="crisp-tenor-sticker-input" class="dialog-input" style="margin-top:7px;padding:7px 10px;font-size:12.5px;" placeholder="Search Tenor Stickers (e.g. cat, potato, vibe)...">
+          <div id="crisp-tenor-sticker-grid" class="crisp-tenor-sticker-grid"></div>
+        </div>
+
+        <div id="crisp-editor-error" class="form-message form-message-error" role="alert" hidden></div>
+
+        <div class="dialog-actions" style="margin-top:auto;padding-top:8px;">
+          <button type="button" class="button button-outline" data-close-dialog="crisp-editor-dialog">Cancel</button>
+          <button type="button" id="crisp-publish-btn" class="button button-dark">🥔 Share Crisp (24h)</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 9: FULL 24-HOUR HOT CRISP VIEWER
+       ==================================================================== -->
+  <dialog id="crisp-viewer-dialog" class="app-dialog crisp-viewer-modal" aria-label="Hot Crisp viewer">
+    <div class="crisp-viewer-frame">
+      <div id="crisp-progress-bars" class="crisp-progress-bars"></div>
+
+      <div class="crisp-viewer-topbar">
+        <div id="crisp-viewer-author" class="crisp-viewer-author clickable-user">
+          <div id="crisp-viewer-avatar" class="avatar comment-avatar">AB</div>
+          <div>
+            <strong id="crisp-viewer-username">Chef</strong>
+            <span id="crisp-viewer-time">Just now · 24h left</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="crisp-viewer-delete-btn" class="crisp-viewer-icon-btn" title="Delete your Crisp" hidden>🗑️</button>
+          <button type="button" class="crisp-viewer-icon-btn" data-close-dialog="crisp-viewer-dialog" aria-label="Close">✕</button>
+        </div>
+      </div>
+
+      <div id="crisp-viewer-stage" class="crisp-stage crisp-viewer-stage crisp-bg-sunset-roast">
+        <img id="crisp-viewer-photo" class="crisp-stage-photo fit-cover" alt="" hidden>
+        <div id="crisp-viewer-overlays" class="crisp-stage-overlays"></div>
+      </div>
+
+      <button type="button" id="crisp-prev-btn" class="crisp-viewer-nav prev" aria-label="Previous Crisp">‹</button>
+      <button type="button" id="crisp-next-btn" class="crisp-viewer-nav next" aria-label="Next Crisp">›</button>
+
+      <div id="crisp-viewer-react-bar" class="crisp-viewer-react-bar">
+        <button type="button" class="crisp-react-pill" data-crisp-react="🥔">🥔</button>
+        <button type="button" class="crisp-react-pill" data-crisp-react="🔥">🔥</button>
+        <button type="button" class="crisp-react-pill" data-crisp-react="❤️">❤️</button>
+        <button type="button" class="crisp-react-pill" data-crisp-react="😂">😂</button>
+        <button type="button" class="crisp-react-pill" data-crisp-react="😮">😮</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/utils/theme.js"></script>
@@ -1189,6 +1399,7 @@
   <script src="js/utils/calculate_time_difference.js"></script>
   <script src="js/utils/markdown.js"></script>
   <script src="js/utils/auth.js"></script>
+  <script src="js/crisps.js"></script>
   <script src="js/feed.js"></script>
 </body>
 </html>
