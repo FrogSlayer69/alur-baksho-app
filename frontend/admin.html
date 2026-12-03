@@ -278,6 +278,28 @@
           🔓 Unlock Admin Vault
         </button>
       </form>
+
+      <button type="button" id="vault-forgot-btn" class="comment-link-btn" style="display:block;margin:14px auto 0;">
+        Forgot Vault passphrase?
+      </button>
+      <form id="vault-recovery-form" hidden style="margin-top:16px;" novalidate>
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin:0 0 12px;">
+          Verify your Alur Baksho account password, then choose a new Vault passphrase. Your account password is sent only to Supabase Auth for sign-in; it is never sent to the Admin recovery endpoint.
+        </p>
+        <label class="field-label" for="vault-account-password">Alur Baksho account password</label>
+        <div class="input-wrap" style="margin-top:6px;">
+          <input type="password" id="vault-account-password" autocomplete="current-password" required>
+        </div>
+        <label class="field-label" for="vault-new-passphrase" style="display:block;margin-top:10px;">New Vault passphrase (8–128 characters)</label>
+        <div class="input-wrap" style="margin-top:6px;">
+          <input type="password" id="vault-new-passphrase" autocomplete="new-password" required minlength="8" maxlength="128>
+        </div>
+        <label class="field-label" for="vault-new-passphrase-confirm" style="display:block;margin-top:10px;">Confirm new Vault passphrase</label>
+        <div class="input-wrap" style="margin-top:6px;">
+          <input type="password" id="vault-new-passphrase-confirm" autocomplete="new-password" required minlength="8" maxlength="128">
+        </div>
+        <button type="submit" id="vault-recovery-submit" class="button button-primary button-wide" style="margin-top:14px;">Verify & Reset Vault</button>
+      </form>
     </section>
   </main>
 
