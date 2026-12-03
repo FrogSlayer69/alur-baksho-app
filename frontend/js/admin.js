@@ -141,6 +141,23 @@
       return data;
     }
 
+    // Resolve all Vault controls before the async status call can render the gate.
+    // openVaultGateUI() may be invoked as soon as vault_status returns.
+    const vaultForm = document.getElementById('admin-vault-form');
+    const vaultPassInput = document.getElementById('vault-passphrase-input');
+    const vaultConfirmWrap = document.getElementById('vault-confirm-wrap');
+    const vaultConfirmInput = document.getElementById('vault-confirm-input');
+    const vaultErrorEl = document.getElementById('vault-error');
+    const vaultSubmitBtn = document.getElementById('vault-submit-btn');
+
+    // Dashboard state must also exist before an already-unlocked startup can
+    // call bootUnlockedDashboard() from the first status response.
+    let overviewData = null;
+    let activeTab = 'analytics';
+    let activeChartMetric = 'activeUsers';
+    let activeContentSubtab = 'posts';
+    let modalSubmitHandler = null;
+
     // Verify server-side Zero-Trust clearance + Vault status
     let vaultConfigured = false;
     let isReconfiguringVault = false;
@@ -169,13 +186,6 @@
     // =========================================================================
     // STEP-UP ADMIN VAULT GATE UI
     // =========================================================================
-    const vaultForm = document.getElementById('admin-vault-form');
-    const vaultPassInput = document.getElementById('vault-passphrase-input');
-    const vaultConfirmWrap = document.getElementById('vault-confirm-wrap');
-    const vaultConfirmInput = document.getElementById('vault-confirm-input');
-    const vaultErrorEl = document.getElementById('vault-error');
-    const vaultSubmitBtn = document.getElementById('vault-submit-btn');
-
     function openVaultGateUI(configured, reconfiguring = false) {
       isReconfiguringVault = reconfiguring;
       consoleShell.hidden = true;
@@ -243,12 +253,6 @@
     // =========================================================================
     // DASHBOARD STATE & RENDERERS
     // =========================================================================
-    let overviewData = null;
-    let activeTab = 'analytics';
-    let activeChartMetric = 'activeUsers';
-    let activeContentSubtab = 'posts';
-    let modalSubmitHandler = null;
-
     async function bootUnlockedDashboard() {
       vaultScreen.hidden = true;
       consoleShell.hidden = false;
