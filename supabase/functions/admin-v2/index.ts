@@ -172,61 +172,6 @@ Deno.serve(async (req: Request) => {
       p_admin_id: caller.id,
     });
 
-    if (action === "vault_recover") {
-      // Recovery requires a freshly authenticated Supabase session (not merely
-      // a refreshed old JWT). Auth's signed auth_time claim is checked after
-      // getUser(jwt) has validated the JWT with Supabase.
-      const encodedClaims = jwt.split(".")[1] ?? "";
-      let claims: Record<string, unknown> = {};
-      try {
-        const normalized = encodedClaims.replace(/-/g, "+").replace(/_/g, "/");
-        claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-      } catch {
-        return jsonResp({ message: "Could not verify recent account authentication. Sign in again." }, 401);
-      }
-      // Supabase records authentication time in the signed AMR claim.
-      // JWT iat is not sufficient because refreshing a session issues a new JWT.
-      const methods = Array.isArray(claims.amr) ? claims.amr as Array<Record<string, unknown>> : [];
-      const passwordAuth = methods.find((entry) => entry.method === "password");
-      const authTime = Number(passwordAuth?.timestamp);
-      const ageSeconds = Math.floor(Date.now() / 1000) - authTime;
-      if (!Number.isFinite(authTime) || ageSeconds < 0 || ageSeconds > 300) {
-        return jsonResp({ message: "For security, sign in with your Alur Baksho password again before resetting the Vault." }, 401);
-      }
-
-      if (!vaultState?.configured) {
-        return jsonResp({ message: "No existing Admin Vault was found. Use the normal first-time setup flow instead." }, 400);
-      }
-
-      const passphrase = String(body?.passphrase ?? "");
-      if (passphrase.length < 8 || passphrase.length > 128) {
-        return jsonResp({ message: "New Vault passphrase must be between 8 and 128 characters." }, 400);
-      }
-
-      const randomSalt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
-      const derived = await derivePinHash(passphrase, randomSalt);
-      const { error: resetError } = await supabaseAdmin.rpc("v2_service_admin_vault_op", {
-        p_op: "set",
-        p_admin_id: caller.id,
-        p_salt: randomSalt,
-        p_hash: derived,
-      });
-      if (resetError) {
-        return jsonResp({ message: "Vault recovery could not be completed. No passphrase was changed." }, 500);
-      }
-
-      await supabaseAdmin.rpc("v2_service_admin_ban_op", {
-        p_op: "noop",
-        p_admin_email: SUPER_ADMIN_EMAIL,
-        p_audit_action: "VAULT_PASSPHRASE_RECOVERED",
-        p_audit_target: "Recovered after fresh Supabase password authentication",
-        p_admin_ip_hash: ipHash,
-      });
-
-      const vaultToken = await signVaultToken(caller.id, serviceKey);
-      return jsonResp({ ok: true, vaultToken });
-    }
-
     if (action === "vault_status") {
       const unlocked = await verifyVaultToken(vaultHeader, caller.id, serviceKey);
       return jsonResp({
