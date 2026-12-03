@@ -190,6 +190,10 @@ Deno.serve(async (req: Request) => {
         return jsonResp({ message: "For security, sign in with your Alur Baksho password again before resetting the Vault." }, 401);
       }
 
+      if (!vaultState?.configured) {
+        return jsonResp({ message: "No existing Admin Vault was found. Use the normal first-time setup flow instead." }, 400);
+      }
+
       const passphrase = String(body?.passphrase ?? "");
       if (passphrase.length < 8 || passphrase.length > 128) {
         return jsonResp({ message: "New Vault passphrase must be between 8 and 128 characters." }, 400);
