@@ -184,7 +184,11 @@ Deno.serve(async (req: Request) => {
       } catch {
         return jsonResp({ message: "Could not verify recent account authentication. Sign in again." }, 401);
       }
-      const authTime = Number(claims.auth_time);
+      // Supabase records authentication time in the signed AMR claim.
+      // JWT iat is not sufficient because refreshing a session issues a new JWT.
+      const methods = Array.isArray(claims.amr) ? claims.amr as Array<Record<string, unknown>> : [];
+      const passwordAuth = methods.find((entry) => entry.method === "password");
+      const authTime = Number(passwordAuth?.timestamp);
       const ageSeconds = Math.floor(Date.now() / 1000) - authTime;
       if (!Number.isFinite(authTime) || ageSeconds < 0 || ageSeconds > 300) {
         return jsonResp({ message: "For security, sign in with your Alur Baksho password again before resetting the Vault." }, 401);
