@@ -26,23 +26,73 @@
       window.location.replace('feed.html');
     }
 
+    // Keep startup failures visible. A temporary Auth/API error must not look
+    // like an unexplained redirect away from the Admin Command Center.
+    function showBootError(message) {
+      if (!bootGuard) return;
+      bootGuard.replaceChildren();
+
+      const card = document.createElement('section');
+      card.className = 'admin-vault-card';
+
+      const heading = document.createElement('h2');
+      heading.textContent = 'Unable to open Admin Command Center';
+      heading.style.margin = '0 0 8px';
+
+      const detail = document.createElement('p');
+      detail.textContent = String(message || 'An unexpected verification error occurred.');
+      detail.style.cssText = 'margin:0 0 16px;color:var(--text-secondary);font-size:13px;line-height:1.55;overflow-wrap:anywhere;';
+
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.className = 'button button-primary button-wide';
+      retryButton.textContent = 'Retry Verification';
+      retryButton.addEventListener('click', () => window.location.reload());
+
+      card.append(heading, detail, retryButton);
+      bootGuard.appendChild(card);
+      bootGuard.hidden = false;
+    }
+
     if (!supabaseClient || !supabaseConfig?.url) {
       window.location.replace('index.html');
       return;
     }
 
-    const { data: sessionRes } = await supabaseClient.auth.getSession();
+    const { data: sessionRes, error: sessionError } = await supabaseClient.auth.getSession();
     const session = sessionRes?.session;
-    if (!session?.access_token || !session?.user) {
+    if (sessionError || !session?.access_token) {
       window.location.replace('index.html');
       return;
     }
 
-    if (
-      String(session.user.email || '').toLowerCase() !== STRICT_ADMIN_EMAIL ||
-      session.user.app_metadata?.role !== 'super_admin'
-    ) {
+    // getSession() reads the locally stored session. Fetch the user from the
+    // Auth server so this gate uses current app_metadata, not a stale JWT copy.
+    let verifiedUser = null;
+    try {
+      const { data: verifiedUserData, error: verifiedUserError } =
+        await supabaseClient.auth.getUser(session.access_token);
+      if (verifiedUserError) throw verifiedUserError;
+      verifiedUser = verifiedUserData?.user || null;
+    } catch (error) {
+      showBootError(error?.message || 'Supabase could not verify your current session.');
+      return;
+    }
+
+    if (!verifiedUser) {
+      showBootError('Supabase did not return a verified user for this session. Please retry or sign in again.');
+      return;
+    }
+
+    if (String(verifiedUser.email || '').toLowerCase() !== STRICT_ADMIN_EMAIL) {
       redirectUnauthorized();
+      return;
+    }
+
+    if (verifiedUser.app_metadata?.role !== 'super_admin') {
+      showBootError(
+        'This account is not currently marked as Super Admin by Supabase Auth. Sign out and sign back in after the administrator role has been confirmed.'
+      );
       return;
     }
 
@@ -79,12 +129,12 @@
       });
 
       const data = await res.json().catch(() => ({}));
-      if (res.status === 403 && action === 'vault_status') {
-        redirectUnauthorized();
-        throw new Error('Forbidden');
-      }
       if (!res.ok) {
-        const err = new Error(data?.message || `Admin request failed (${res.status})`);
+        const fallbackMessage =
+          res.status === 403 && action === 'vault_status'
+            ? 'Supabase rejected this account for Super Admin access.'
+            : `Admin request failed (${res.status})`;
+        const err = new Error(data?.message || fallbackMessage);
         err.status = res.status;
         throw err;
       }
@@ -97,20 +147,22 @@
     try {
       const statusData = await callAdminApi('vault_status');
       if (!statusData?.authorized) {
-        redirectUnauthorized();
+        showBootError('The Admin API did not confirm Super Admin authorization. Please retry; your account and data have not been changed.');
         return;
       }
       vaultConfigured = Boolean(statusData.vaultConfigured);
       document.getElementById('vault-admin-email').textContent = statusData.adminEmail || STRICT_ADMIN_EMAIL;
 
       bootGuard.hidden = true;
-      if (statusData.unlocked) {
+      if (statusData.unlocked && vaultConfigured) {
         await bootUnlockedDashboard();
       } else {
+        // A missing Vault record must always show the first-time setup form,
+        // even if an old browser tab still has a cached Vault token.
         openVaultGateUI(vaultConfigured, false);
       }
-    } catch (_) {
-      redirectUnauthorized();
+    } catch (error) {
+      showBootError(error?.message || 'The Admin API could not be reached. Check your connection and retry.');
       return;
     }
 
