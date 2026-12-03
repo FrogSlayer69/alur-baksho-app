@@ -176,7 +176,8 @@ Deno.serve(async (req: Request) => {
       }
 
       const targetEmail = candidateEmails[0];
-      const appOrigin = String(body?.appOrigin ?? "https://alur-baksho-app.netlify.app").replace(/\/+$/, "");
+      // Recovery links always return to the production app. Do not trust a browser-supplied origin.
+      const appOrigin = "https://alur-baksho-app.netlify.app";
       const redirectTo = `${appOrigin}/index.html?recovery=1`;
 
       // If RESEND_API_KEY is configured, generate a direct token_hash link pointing straight to Netlify (never localhost:3000!)
@@ -258,7 +259,7 @@ Deno.serve(async (req: Request) => {
           ok: true,
           builtInMailer: true,
           message:
-            "Reset request submitted! Note: Supabase's free built-in mailer only delivers to project-team emails (max 2/hr). If your link redirects to localhost:3000, paste that URL in the Unlock box below!",
+            "Reset request submitted! Check your email and open the link on alur-baksho-app.netlify.app to choose a new password.",
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
