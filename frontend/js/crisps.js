@@ -1,4 +1,4 @@
-// Alur Baksho V2 — 24-Hour "Hot Crisps" (Facebook-Style Ephemeral Stories with Photo, Gradients, Draggable Text & Stickers)
+// Alur Baksho V2 — 24-Hour Box-Mates "Hot Crisps" (Photo Rotate/Zoom/Pan + Millions of Songs & Open-Source Beats + Stickers)
 
 (function () {
   const CRISP_BG_PRESETS = [
@@ -14,7 +14,7 @@
 
   const PILL_STYLES = ['glass', 'none', 'light', 'accent'];
   const PILL_LABELS = { glass: 'Glass', none: 'None', light: 'Light', accent: 'Accent' };
-  const VIEW_DURATION_MS = 6000;
+  const VIEW_DURATION_MS = 8000;
 
   function applyBgClass(el, preset) {
     if (!el) return;
@@ -28,6 +28,74 @@
     if (msLeft <= 0) return 'Expiring';
     const hrs = Math.max(1, Math.ceil(msLeft / 3600000));
     return `${hrs}h left`;
+  }
+
+  function normalizeTransform(raw) {
+    const t = raw && typeof raw === 'object' ? raw : {};
+    return {
+      zoom: Math.min(3, Math.max(0.5, Number(t.zoom) || 1)),
+      rotate: ((Number(t.rotate) || 0) % 360 + 360) % 360,
+      x: Math.min(80, Math.max(-80, Number(t.x) || 0)),
+      y: Math.min(80, Math.max(-80, Number(t.y) || 0))
+    };
+  }
+
+  function applyPhotoTransformStyle(imgEl, rawTransform) {
+    if (!imgEl) return;
+    const t = normalizeTransform(rawTransform);
+    imgEl.style.transform = `translate(${t.x}%, ${t.y}%) rotate(${t.rotate}deg) scale(${t.zoom})`;
+  }
+
+  // Lightweight Web Audio Open-Source Synth Player for `builtin:*` CC0 tracks
+  function createBuiltinSynthLoop(presetId) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    const ctx = new AudioCtx();
+    let timer = null;
+    let stopped = false;
+
+    const scales = {
+      'builtin:lofi-rain': { notes: [261.63, 311.13, 349.23, 392.0, 466.16], tempo: 620, wave: 'triangle' },
+      'builtin:adda-groove': { notes: [293.66, 329.63, 392.0, 440.0, 523.25], tempo: 420, wave: 'sine' },
+      'builtin:chai-breeze': { notes: [246.94, 293.66, 369.99, 440.0, 493.88], tempo: 540, wave: 'triangle' },
+      'builtin:neon-drive': { notes: [220.0, 261.63, 329.63, 392.0, 440.0], tempo: 320, wave: 'sawtooth' }
+    };
+    const cfg = scales[presetId] || scales['builtin:lofi-rain'];
+    let step = 0;
+    const master = ctx.createGain();
+    master.gain.value = 0.08;
+    master.connect(ctx.destination);
+
+    function tick() {
+      if (stopped) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = cfg.wave;
+      osc.frequency.value = cfg.notes[step % cfg.notes.length];
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.9, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + cfg.tempo / 1000);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now);
+      osc.stop(now + cfg.tempo / 1000 + 0.03);
+      step++;
+    }
+
+    tick();
+    timer = window.setInterval(tick, cfg.tempo);
+
+    return {
+      setMuted(m) {
+        master.gain.value = m ? 0 : 0.08;
+      },
+      stop() {
+        stopped = true;
+        window.clearInterval(timer);
+        ctx.close().catch(() => {});
+      }
+    };
   }
 
   function renderOverlayItemMarkup(ov, isSelected = false) {
@@ -75,10 +143,24 @@
     const editorStage = document.getElementById('crisp-editor-stage');
     const stagePhoto = document.getElementById('crisp-stage-photo');
     const stageOverlays = document.getElementById('crisp-stage-overlays');
+    const stageMusicBadge = document.getElementById('crisp-stage-music-badge');
     const photoInput = document.getElementById('crisp-photo-input');
     const fitToggleBtn = document.getElementById('crisp-fit-toggle-btn');
     const clearPhotoBtn = document.getElementById('crisp-clear-photo-btn');
+    const photoTransformBar = document.getElementById('crisp-photo-transform-bar');
+    const rotLeftBtn = document.getElementById('crisp-rot-left-btn');
+    const rotRightBtn = document.getElementById('crisp-rot-right-btn');
+    const photoResetBtn = document.getElementById('crisp-photo-reset-btn');
+    const photoZoomRange = document.getElementById('crisp-photo-zoom-range');
+    const photoZoomVal = document.getElementById('crisp-photo-zoom-val');
+
     const addTextBtn = document.getElementById('crisp-add-text-btn');
+    const toggleMusicBtn = document.getElementById('crisp-toggle-music-btn');
+    const musicDrawer = document.getElementById('crisp-music-drawer');
+    const musicSearchInput = document.getElementById('crisp-music-search-input');
+    const musicResultsEl = document.getElementById('crisp-music-results');
+    const clearMusicBtn = document.getElementById('crisp-clear-music-btn');
+
     const bgSwatches = document.getElementById('crisp-bg-swatches');
     const inspectorBox = document.getElementById('crisp-layer-inspector');
     const inspectorLabel = document.getElementById('crisp-inspector-label');
@@ -93,11 +175,13 @@
     const publishBtn = document.getElementById('crisp-publish-btn');
 
     const viewerDialog = document.getElementById('crisp-viewer-dialog');
-    const progressBarsEl = document.getElementById('crisp-progress-bars');
-    const viewerAuthorEl = document.getElementById('crisp-viewer-author');
-    const viewerAvatarEl = document.getElementById('crisp-viewer-avatar');
-    const viewerUsernameEl = document.getElementById('crisp-viewer-username');
-    const viewerTimeEl = document.getElementById('crisp-viewer-time');
+    const viewerProgress = document.getElementById('crisp-progress-bars');
+    const viewerAuthor = document.getElementById('crisp-viewer-author');
+    const viewerAvatar = document.getElementById('crisp-viewer-avatar');
+    const viewerUsername = document.getElementById('crisp-viewer-username');
+    const viewerTime = document.getElementById('crisp-viewer-time');
+    const viewerMuteBtn = document.getElementById('crisp-viewer-mute-btn');
+    const viewerMusicPill = document.getElementById('crisp-viewer-music-pill');
     const viewerDeleteBtn = document.getElementById('crisp-viewer-delete-btn');
     const viewerStage = document.getElementById('crisp-viewer-stage');
     const viewerPhoto = document.getElementById('crisp-viewer-photo');
@@ -107,37 +191,49 @@
     const viewerReactBar = document.getElementById('crisp-viewer-react-bar');
 
     if (!stripSection || !trackEl) {
-      return { setVisible: () => {}, refresh: async () => {} };
+      return { setVisible() {}, refresh: async () => {} };
     }
 
-    const SEEN_STORAGE_KEY = `ab_v2_seen_crisps_${currentUser.id}`;
+    const SEEN_COOKIE_KEY = `ab_v2_seen_crisps_${currentUser.id}`;
     let seenCrispIds = new Set();
     try {
-      const parsed = JSON.parse(localStorage.getItem(SEEN_STORAGE_KEY) || '[]');
-      if (Array.isArray(parsed)) seenCrispIds = new Set(parsed);
+      const rawSeen = localStorage.getItem(SEEN_COOKIE_KEY);
+      if (rawSeen) seenCrispIds = new Set(JSON.parse(rawSeen));
     } catch (_) {}
 
-    function markCrispSeen(crispId) {
-      if (!crispId || seenCrispIds.has(crispId)) return;
-      seenCrispIds.add(crispId);
+    function persistSeenCrisps() {
       try {
-        localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(Array.from(seenCrispIds).slice(-200)));
+        localStorage.setItem(SEEN_COOKIE_KEY, JSON.stringify(Array.from(seenCrispIds).slice(-120)));
       } catch (_) {}
     }
 
-    let activeCrisps = []; // raw rows with expires_at > now
-    let groupedChefs = []; // [{ userId, username, avatarUrl, crisps: [...] }]
+    let activeCrisps = [];
+    let groupedChefs = [];
 
-    // Editor state
-    let draftBg = 'sunset-roast';
+    // Studio state
+    let draftBgPreset = 'sunset-roast';
     let draftImageFit = 'cover';
     let draftPhotoFile = null;
     let draftPhotoPreviewUrl = null;
+    let draftTransform = { zoom: 1, rotate: 0, x: 0, y: 0 };
+    let draftMusicTrack = null;
     let draftOverlays = [];
     let selectedOverlayId = null;
-    let draggingState = null;
-    let tenorStickerTimer = null;
+
+    let draggingOverlayId = null;
+    let draggingPhoto = false;
+    let photoLastX = 0;
+    let photoLastY = 0;
+
+    let stickerSearchTimer = null;
+    let stickerSearchAbort = null;
     let initialStickersLoaded = false;
+
+    let musicSearchTimer = null;
+    let musicResultsCache = [];
+    let initialMusicLoaded = false;
+    let activeAudioCleanup = null;
+    let previewingTrackId = null;
 
     // Viewer state
     let viewerGroupIdx = 0;
@@ -146,10 +242,57 @@
     let viewerElapsedMs = 0;
     let viewerLastTick = 0;
     let viewerPaused = false;
+    let viewerMuted = false;
+
+    function stopAllMusicAudio() {
+      previewingTrackId = null;
+      if (activeAudioCleanup) {
+        try {
+          activeAudioCleanup();
+        } catch (_) {}
+        activeAudioCleanup = null;
+      }
+    }
+
+    function playTrackAudio(track, muted = false, onEnded = null) {
+      stopAllMusicAudio();
+      if (!track?.audio_url) return;
+
+      if (String(track.audio_url).startsWith('builtin:')) {
+        const synth = createBuiltinSynthLoop(track.audio_url);
+        if (!synth) return;
+        synth.setMuted(muted);
+        activeAudioCleanup = () => synth.stop();
+        activeAudioCleanup.setMuted = (m) => synth.setMuted(m);
+        return;
+      }
+
+      const audio = new Audio(track.audio_url);
+      audio.loop = true;
+      audio.volume = muted ? 0 : 0.75;
+      audio.muted = muted;
+      audio.play().catch(() => {});
+      if (onEnded) audio.addEventListener('ended', onEnded);
+
+      const cleanup = () => {
+        audio.pause();
+        audio.removeAttribute('src');
+      };
+      cleanup.setMuted = (m) => {
+        audio.muted = m;
+        audio.volume = m ? 0 : 0.75;
+      };
+      activeAudioCleanup = cleanup;
+    }
 
     function buildGroupedChefs() {
       const nowMs = Date.now();
-      const valid = activeCrisps.filter((c) => new Date(c.expires_at).getTime() > nowMs);
+      // Strictly show ONLY own Crisps and Box-mates' Crisps!
+      const valid = activeCrisps.filter(
+        (c) =>
+          new Date(c.expires_at).getTime() > nowMs &&
+          (c.user_id === currentUser.id || isFriendUser(c.user_id))
+      );
       const map = new Map();
 
       valid.forEach((row) => {
@@ -173,9 +316,6 @@
       groups.sort((a, b) => {
         if (a.userId === currentUser.id) return -1;
         if (b.userId === currentUser.id) return 1;
-        const aFriend = isFriendUser(a.userId) ? 1 : 0;
-        const bFriend = isFriendUser(b.userId) ? 1 : 0;
-        if (aFriend !== bFriend) return bFriend - aFriend;
         const aLatest = new Date(a.crisps[a.crisps.length - 1].created_at).getTime();
         const bLatest = new Date(b.crisps[b.crisps.length - 1].created_at).getTime();
         return bLatest - aLatest;
@@ -212,6 +352,7 @@
         const overlays = Array.isArray(latest.overlays) ? latest.overlays : [];
         const firstText = overlays.find((o) => o.type === 'text');
         const firstEmoji = overlays.find((o) => o.type === 'emoji');
+        const hasMusic = Boolean(latest.music_track?.title);
 
         const avatarInner = group.avatarUrl
           ? `<div class="avatar"><img src="${escapeHtml(group.avatarUrl)}" alt="${escapeHtml(group.username)}"></div>`
@@ -226,7 +367,13 @@
             <div class="crisp-card-avatar-ring ${allSeen ? 'is-seen' : ''}">
               ${avatarInner}
             </div>
-            ${group.crisps.length > 1 ? `<span class="crisp-card-count-pill">${group.crisps.length}</span>` : ''}
+            ${
+              group.crisps.length > 1
+                ? `<span class="crisp-card-count-pill">${group.crisps.length}</span>`
+                : hasMusic
+                ? `<span class="crisp-card-count-pill" title="Includes music">🎵</span>`
+                : ''
+            }
             ${
               !latest.image_url && (firstText || firstEmoji)
                 ? `<div class="crisp-card-preview-snippet">
@@ -249,7 +396,7 @@
       const nowIso = new Date().toISOString();
       const { data, error } = await client
         .from('v2_crisps')
-        .select('id, user_id, image_url, bg_preset, image_fit, overlays, created_at, expires_at')
+        .select('id, user_id, image_url, bg_preset, image_fit, media_transform, music_track, overlays, created_at, expires_at')
         .gt('expires_at', nowIso)
         .order('created_at', { ascending: true })
         .limit(100);
@@ -261,32 +408,51 @@
     }
 
     // =========================================================================
-    // CRISP STUDIO EDITOR
+    // CRISP STUDIO EDITOR (PHOTO ROTATE/ZOOM/PAN, MUSIC, TEXT, & STICKERS)
     // =========================================================================
     function getSelectedOverlay() {
       return draftOverlays.find((o) => o.id === selectedOverlayId) || null;
     }
 
-    function renderEditorStage() {
-      applyBgClass(editorStage, draftBg);
+    function syncEditorStage() {
+      applyBgClass(editorStage, draftBgPreset);
+
+      bgSwatches?.querySelectorAll('[data-crisp-bg]').forEach((dot) => {
+        dot.classList.toggle('active', dot.dataset.crispBg === draftBgPreset);
+      });
 
       if (draftPhotoPreviewUrl) {
         stagePhoto.src = draftPhotoPreviewUrl;
         stagePhoto.hidden = false;
-        stagePhoto.className = `crisp-stage-photo fit-${draftImageFit}`;
-        fitToggleBtn.hidden = false;
-        fitToggleBtn.textContent = draftImageFit === 'cover' ? 'Fit: Cover' : 'Fit: Contain';
-        clearPhotoBtn.hidden = false;
+        stagePhoto.classList.toggle('fit-cover', draftImageFit === 'cover');
+        stagePhoto.classList.toggle('fit-contain', draftImageFit === 'contain');
+        applyPhotoTransformStyle(stagePhoto, draftTransform);
+        if (fitToggleBtn) {
+          fitToggleBtn.hidden = false;
+          fitToggleBtn.textContent = `Fit: ${draftImageFit === 'cover' ? 'Cover' : 'Contain'}`;
+        }
+        if (clearPhotoBtn) clearPhotoBtn.hidden = false;
+        if (photoTransformBar) photoTransformBar.hidden = false;
+        if (photoZoomRange) photoZoomRange.value = String(Math.round(draftTransform.zoom * 100));
+        if (photoZoomVal) photoZoomVal.textContent = `${Math.round(draftTransform.zoom * 100)}%`;
       } else {
         stagePhoto.hidden = true;
         stagePhoto.removeAttribute('src');
-        fitToggleBtn.hidden = true;
-        clearPhotoBtn.hidden = true;
+        stagePhoto.style.transform = '';
+        if (fitToggleBtn) fitToggleBtn.hidden = true;
+        if (clearPhotoBtn) clearPhotoBtn.hidden = true;
+        if (photoTransformBar) photoTransformBar.hidden = true;
       }
 
-      bgSwatches?.querySelectorAll('[data-crisp-bg]').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.crispBg === draftBg);
-      });
+      if (stageMusicBadge) {
+        if (draftMusicTrack) {
+          stageMusicBadge.hidden = false;
+          stageMusicBadge.innerHTML = `🎵 <span>${escapeHtml(draftMusicTrack.title)}</span>`;
+        } else {
+          stageMusicBadge.hidden = true;
+        }
+      }
+      if (clearMusicBtn) clearMusicBtn.hidden = !draftMusicTrack;
 
       stageOverlays.innerHTML = draftOverlays
         .map((ov) => renderOverlayItemMarkup(ov, ov.id === selectedOverlayId))
@@ -306,67 +472,137 @@
           document.querySelectorAll('[data-crisp-font]').forEach((b) => {
             b.classList.toggle('active', b.dataset.crispFont === (sel.font || 'sans'));
           });
-          document.querySelectorAll('[data-crisp-color]').forEach((b) => {
-            b.classList.toggle('active', b.dataset.crispColor === (sel.color || '#ffffff'));
+          document.querySelectorAll('[data-crisp-color]').forEach((c) => {
+            c.classList.toggle('active', c.dataset.crispColor === (sel.color || '#ffffff'));
           });
         } else {
-          inspectorLabel.textContent = 'Sticker Layer';
+          inspectorLabel.textContent = sel.type === 'emoji' ? 'Emoji Sticker' : 'Tenor Sticker';
           textControls.hidden = true;
         }
       }
     }
 
-    async function fetchCrispTenorStickers(query = '') {
-      if (!tenorGrid || !supabaseConfig?.url) return;
-      tenorGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:11px;color:var(--text-faint);padding:8px;">Loading stickers...</div>`;
+    function resetDraftStudio() {
+      stopAllMusicAudio();
+      draftBgPreset = 'sunset-roast';
+      draftImageFit = 'cover';
+      draftPhotoFile = null;
+      draftTransform = { zoom: 1, rotate: 0, x: 0, y: 0 };
+      draftMusicTrack = null;
+      if (draftPhotoPreviewUrl) {
+        URL.revokeObjectURL(draftPhotoPreviewUrl);
+        draftPhotoPreviewUrl = null;
+      }
+      if (photoInput) photoInput.value = '';
+      if (musicDrawer) musicDrawer.hidden = true;
+      draftOverlays = [];
+      selectedOverlayId = null;
+      if (editorError) editorError.hidden = true;
+      syncEditorStage();
+    }
+
+    async function fetchMusicCatalog(queryText = '') {
+      if (!musicResultsEl || !supabaseConfig?.url) return;
+      musicResultsEl.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-faint);font-size:11.5px;">Searching songs...</div>`;
       try {
         const res = await fetch(
-          `${supabaseConfig.url}/functions/v1/tenor-v2?q=${encodeURIComponent(query.trim() || 'cute potato vibe')}&type=sticker`
+          `${supabaseConfig.url}/functions/v1/music-v2?q=${encodeURIComponent(queryText.trim())}`
         );
         const payload = await res.json();
-        const items = Array.isArray(payload?.results) ? payload.results.slice(0, 18) : [];
+        musicResultsCache = Array.isArray(payload?.results) ? payload.results : [];
+        renderMusicResults();
+      } catch (_) {
+        musicResultsEl.innerHTML = `<div style="padding:10px;text-align:center;color:var(--danger-text);font-size:11.5px;">Could not load music right now.</div>`;
+      }
+    }
+
+    function renderMusicResults() {
+      if (!musicResultsEl) return;
+      if (!musicResultsCache.length) {
+        musicResultsEl.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-faint);font-size:11.5px;">No tracks found — try another artist or song!</div>`;
+        return;
+      }
+
+      musicResultsEl.innerHTML = musicResultsCache
+        .slice(0, 14)
+        .map((t) => {
+          const isSelected = draftMusicTrack?.id === t.id;
+          const isPreviewing = previewingTrackId === t.id;
+          return `
+            <div class="crisp-music-row ${isSelected ? 'is-selected' : ''}">
+              <button type="button" class="crisp-music-preview-btn" data-preview-music-id="${escapeHtml(t.id)}" title="Preview clip">
+                ${isPreviewing ? '⏸' : '▶'}
+              </button>
+              <div class="crisp-music-meta" data-select-music-id="${escapeHtml(t.id)}">
+                <strong>${escapeHtml(t.title)}</strong>
+                <small>${escapeHtml(t.artist)}</small>
+              </div>
+              <button type="button" class="post-action" data-select-music-id="${escapeHtml(t.id)}">
+                ${isSelected ? '✓ Added' : 'Use'}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function fetchCrispTenorStickers(queryText = '') {
+      if (!tenorGrid || !supabaseConfig?.url) return;
+      if (stickerSearchAbort) stickerSearchAbort.abort();
+      const controller = new AbortController();
+      stickerSearchAbort = controller;
+
+      tenorGrid.innerHTML = `<div style="grid-column:1/-1;padding:10px;text-align:center;color:var(--text-faint);font-size:11.5px;">Loading stickers...</div>`;
+      try {
+        const q = queryText.trim() || 'cute potato vibe';
+        const res = await fetch(
+          `${supabaseConfig.url}/functions/v1/tenor-v2?q=${encodeURIComponent(q)}&type=sticker`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) throw new Error('Tenor unavailable');
+        const payload = await res.json();
+        const items = Array.isArray(payload?.results) ? payload.results : [];
+        if (!items.length) {
+          tenorGrid.innerHTML = `<div style="grid-column:1/-1;padding:10px;text-align:center;color:var(--text-faint);font-size:11.5px;">No stickers found</div>`;
+          return;
+        }
         tenorGrid.innerHTML = items
+          .slice(0, 18)
           .map(
-            (st) => `
-              <button type="button" class="crisp-tenor-pick" data-add-tenor-sticker="${escapeHtml(st.url)}" title="${escapeHtml(st.title || 'Sticker')}">
-                <img src="${escapeHtml(st.url)}" alt="Sticker" loading="lazy">
+            (it) => `
+              <button type="button" class="crisp-tenor-pick" data-crisp-tenor-url="${escapeHtml(it.url)}" title="${escapeHtml(it.title || 'Add sticker')}">
+                <img src="${escapeHtml(it.url)}" alt="${escapeHtml(it.title || 'Sticker')}" loading="lazy">
               </button>
             `
           )
           .join('');
-      } catch (_) {
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
         tenorGrid.innerHTML = '';
       }
     }
 
     function openCrispEditor() {
-      draftBg = 'sunset-roast';
-      draftImageFit = 'cover';
-      if (draftPhotoPreviewUrl) URL.revokeObjectURL(draftPhotoPreviewUrl);
-      draftPhotoFile = null;
-      draftPhotoPreviewUrl = null;
-      if (photoInput) photoInput.value = '';
-      draftOverlays = [];
-      selectedOverlayId = null;
-      if (editorError) editorError.hidden = true;
-      renderEditorStage();
+      resetDraftStudio();
       editorDialog?.showModal();
-
       if (!initialStickersLoaded) {
         initialStickersLoaded = true;
         fetchCrispTenorStickers('');
       }
     }
 
-    photoInput?.addEventListener('change', () => {
+    editorDialog?.addEventListener('close', stopAllMusicAudio);
+
+    photoInput?.addEventListener('change', async () => {
       const file = photoInput.files?.[0];
       if (!file) return;
       try {
-        validateImageFile(file);
+        await verifyImageMagicBytes(file);
         if (draftPhotoPreviewUrl) URL.revokeObjectURL(draftPhotoPreviewUrl);
         draftPhotoFile = file;
         draftPhotoPreviewUrl = URL.createObjectURL(file);
-        renderEditorStage();
+        draftTransform = { zoom: 1, rotate: 0, x: 0, y: 0 };
+        syncEditorStage();
       } catch (err) {
         photoInput.value = '';
         showToast(err.message);
@@ -375,87 +611,134 @@
 
     fitToggleBtn?.addEventListener('click', () => {
       draftImageFit = draftImageFit === 'cover' ? 'contain' : 'cover';
-      renderEditorStage();
+      syncEditorStage();
     });
 
     clearPhotoBtn?.addEventListener('click', () => {
-      if (draftPhotoPreviewUrl) URL.revokeObjectURL(draftPhotoPreviewUrl);
       draftPhotoFile = null;
+      draftTransform = { zoom: 1, rotate: 0, x: 0, y: 0 };
+      if (draftPhotoPreviewUrl) URL.revokeObjectURL(draftPhotoPreviewUrl);
       draftPhotoPreviewUrl = null;
       if (photoInput) photoInput.value = '';
-      renderEditorStage();
+      syncEditorStage();
     });
 
-    bgSwatches?.addEventListener('click', (e) => {
-      const dot = e.target.closest('[data-crisp-bg]');
-      if (!dot) return;
-      draftBg = dot.dataset.crispBg;
-      renderEditorStage();
+    rotLeftBtn?.addEventListener('click', () => {
+      draftTransform.rotate = (draftTransform.rotate - 90 + 360) % 360;
+      syncEditorStage();
+    });
+
+    rotRightBtn?.addEventListener('click', () => {
+      draftTransform.rotate = (draftTransform.rotate + 90) % 360;
+      syncEditorStage();
+    });
+
+    photoResetBtn?.addEventListener('click', () => {
+      draftTransform = { zoom: 1, rotate: 0, x: 0, y: 0 };
+      syncEditorStage();
+    });
+
+    photoZoomRange?.addEventListener('input', () => {
+      draftTransform.zoom = Math.min(3, Math.max(0.5, Number(photoZoomRange.value) / 100));
+      if (photoZoomVal) photoZoomVal.textContent = `${Math.round(draftTransform.zoom * 100)}%`;
+      applyPhotoTransformStyle(stagePhoto, draftTransform);
+    });
+
+    editorStage?.addEventListener(
+      'wheel',
+      (e) => {
+        if (!draftPhotoPreviewUrl) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.08 : -0.08;
+        draftTransform.zoom = Math.min(3, Math.max(0.5, draftTransform.zoom + delta));
+        syncEditorStage();
+      },
+      { passive: false }
+    );
+
+    toggleMusicBtn?.addEventListener('click', () => {
+      if (!musicDrawer) return;
+      musicDrawer.hidden = !musicDrawer.hidden;
+      if (!musicDrawer.hidden && !initialMusicLoaded) {
+        initialMusicLoaded = true;
+        fetchMusicCatalog('');
+      }
+    });
+
+    musicSearchInput?.addEventListener('input', () => {
+      clearTimeout(musicSearchTimer);
+      musicSearchTimer = setTimeout(() => {
+        fetchMusicCatalog(musicSearchInput.value);
+      }, 280);
+    });
+
+    musicResultsEl?.addEventListener('click', (e) => {
+      const prevBtn = e.target.closest('[data-preview-music-id]');
+      if (prevBtn) {
+        const tid = prevBtn.dataset.previewMusicId;
+        const track = musicResultsCache.find((t) => t.id === tid);
+        if (!track) return;
+        if (previewingTrackId === tid) {
+          stopAllMusicAudio();
+        } else {
+          playTrackAudio(track, false);
+          previewingTrackId = tid;
+        }
+        renderMusicResults();
+        return;
+      }
+
+      const selBtn = e.target.closest('[data-select-music-id]');
+      if (selBtn) {
+        const tid = selBtn.dataset.selectMusicId;
+        const track = musicResultsCache.find((t) => t.id === tid);
+        if (!track) return;
+        draftMusicTrack = track;
+        playTrackAudio(track, false);
+        previewingTrackId = tid;
+        renderMusicResults();
+        syncEditorStage();
+        showToast(`🎵 Attached "${track.title}"`);
+      }
+    });
+
+    clearMusicBtn?.addEventListener('click', () => {
+      draftMusicTrack = null;
+      stopAllMusicAudio();
+      renderMusicResults();
+      syncEditorStage();
     });
 
     addTextBtn?.addEventListener('click', () => {
       if (draftOverlays.length >= 12) {
-        showToast('Up to 12 layers per Crisp.');
+        showToast('Max 12 layers per Crisp!');
         return;
       }
       const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       draftOverlays.push({
         id,
         type: 'text',
-        content: 'Crispy vibes 🥔',
+        content: 'Fresh out the baksho 🔥',
         x: 50,
-        y: 42 + (draftOverlays.length % 3) * 8,
-        font: 'display',
-        pill: 'glass',
+        y: 50,
+        scale: 100,
         color: '#ffffff',
-        scale: 100
+        font: 'sans',
+        pill: 'glass'
       });
       selectedOverlayId = id;
-      renderEditorStage();
+      syncEditorStage();
       setTimeout(() => {
         layerTextInput?.focus();
         layerTextInput?.select();
       }, 30);
     });
 
-    document.querySelectorAll('[data-crisp-emoji-sticker]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (draftOverlays.length >= 12) return;
-        const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        draftOverlays.push({
-          id,
-          type: 'emoji',
-          content: btn.dataset.crispEmojiSticker,
-          x: 50,
-          y: 55,
-          scale: 110
-        });
-        selectedOverlayId = id;
-        renderEditorStage();
-      });
-    });
-
-    tenorSearchInput?.addEventListener('input', () => {
-      clearTimeout(tenorStickerTimer);
-      tenorStickerTimer = setTimeout(() => {
-        fetchCrispTenorStickers(tenorSearchInput.value);
-      }, 260);
-    });
-
-    tenorGrid?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-add-tenor-sticker]');
-      if (!btn || draftOverlays.length >= 12) return;
-      const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      draftOverlays.push({
-        id,
-        type: 'sticker',
-        content: btn.dataset.addTenorSticker,
-        x: 50,
-        y: 56,
-        scale: 105
-      });
-      selectedOverlayId = id;
-      renderEditorStage();
+    bgSwatches?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-crisp-bg]');
+      if (!dot) return;
+      draftBgPreset = dot.dataset.crispBg;
+      syncEditorStage();
     });
 
     layerTextInput?.addEventListener('input', () => {
@@ -463,7 +746,7 @@
       if (!sel || sel.type !== 'text') return;
       sel.content = layerTextInput.value;
       const domEl = stageOverlays.querySelector(`[data-crisp-ov-id="${sel.id}"]`);
-      if (domEl) domEl.textContent = sel.content || ' ';
+      if (domEl) domEl.textContent = sel.content || 'Tap to type';
     });
 
     document.querySelectorAll('[data-crisp-font]').forEach((btn) => {
@@ -471,7 +754,7 @@
         const sel = getSelectedOverlay();
         if (!sel || sel.type !== 'text') return;
         sel.font = btn.dataset.crispFont;
-        renderEditorStage();
+        syncEditorStage();
       });
     });
 
@@ -480,18 +763,15 @@
       if (!sel || sel.type !== 'text') return;
       const idx = PILL_STYLES.indexOf(sel.pill || 'glass');
       sel.pill = PILL_STYLES[(idx + 1) % PILL_STYLES.length];
-      if (sel.pill === 'light' && sel.color === '#ffffff') sel.color = '#181210';
-      if (sel.pill !== 'light' && sel.color === '#181210') sel.color = '#ffffff';
-      renderEditorStage();
+      syncEditorStage();
     });
 
-    document.querySelectorAll('[data-crisp-color]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sel = getSelectedOverlay();
-        if (!sel || sel.type !== 'text') return;
-        sel.color = btn.dataset.crispColor;
-        renderEditorStage();
-      });
+    document.getElementById('crisp-color-dots')?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-crisp-color]');
+      const sel = getSelectedOverlay();
+      if (!dot || !sel || sel.type !== 'text') return;
+      sel.color = dot.dataset.crispColor;
+      syncEditorStage();
     });
 
     scaleRange?.addEventListener('input', () => {
@@ -506,66 +786,137 @@
       if (!selectedOverlayId) return;
       draftOverlays = draftOverlays.filter((o) => o.id !== selectedOverlayId);
       selectedOverlayId = draftOverlays[draftOverlays.length - 1]?.id || null;
-      renderEditorStage();
+      syncEditorStage();
     });
 
-    // Pointer-drag overlays smoothly anywhere on the 9:16 stage (works on both mouse & touch)
-    stageOverlays?.addEventListener('pointerdown', (e) => {
-      const itemEl = e.target.closest('[data-crisp-ov-id]');
-      if (!itemEl) {
-        selectedOverlayId = null;
-        renderEditorStage();
+    document.querySelectorAll('[data-crisp-emoji-sticker]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (draftOverlays.length >= 12) {
+          showToast('Max 12 layers per Crisp!');
+          return;
+        }
+        const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        draftOverlays.push({
+          id,
+          type: 'emoji',
+          content: chip.dataset.crispEmojiSticker,
+          x: 34 + Math.round(Math.random() * 32),
+          y: 34 + Math.round(Math.random() * 32),
+          scale: 110
+        });
+        selectedOverlayId = id;
+        syncEditorStage();
+      });
+    });
+
+    tenorSearchInput?.addEventListener('input', () => {
+      clearTimeout(stickerSearchTimer);
+      stickerSearchTimer = setTimeout(() => {
+        fetchCrispTenorStickers(tenorSearchInput.value);
+      }, 260);
+    });
+
+    tenorGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-crisp-tenor-url]');
+      if (!btn) return;
+      if (draftOverlays.length >= 12) {
+        showToast('Max 12 layers per Crisp!');
         return;
       }
-      e.preventDefault();
-      const id = itemEl.dataset.crispOvId;
+      const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      draftOverlays.push({
+        id,
+        type: 'sticker',
+        content: btn.dataset.crispTenorUrl,
+        x: 50,
+        y: 50,
+        scale: 100
+      });
       selectedOverlayId = id;
-      renderEditorStage();
-
-      const ov = getSelectedOverlay();
-      if (!ov) return;
-      const rect = editorStage.getBoundingClientRect();
-      draggingState = { id, rect };
+      syncEditorStage();
     });
 
-    window.addEventListener('pointermove', (e) => {
-      if (!draggingState) return;
-      const ov = draftOverlays.find((o) => o.id === draggingState.id);
-      if (!ov) return;
-      const { rect } = draggingState;
-      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-      ov.x = Math.round(Math.min(90, Math.max(10, xPct)) * 10) / 10;
-      ov.y = Math.round(Math.min(90, Math.max(10, yPct)) * 10) / 10;
-      const domEl = stageOverlays.querySelector(`[data-crisp-ov-id="${ov.id}"]`);
-      if (domEl) {
-        domEl.style.left = `${ov.x}%`;
-        domEl.style.top = `${ov.y}%`;
+    // Pointer drag for Overlays AND Photo Panning inside 9:16 Stage
+    editorStage?.addEventListener('pointerdown', (e) => {
+      const itemEl = e.target.closest('[data-crisp-ov-id]');
+      if (itemEl) {
+        const id = itemEl.dataset.crispOvId;
+        selectedOverlayId = id;
+        draggingOverlayId = id;
+        draggingPhoto = false;
+        editorStage.setPointerCapture?.(e.pointerId);
+        syncEditorStage();
+        return;
+      }
+
+      selectedOverlayId = null;
+      if (draftPhotoPreviewUrl) {
+        draggingPhoto = true;
+        photoLastX = e.clientX;
+        photoLastY = e.clientY;
+        editorStage.setPointerCapture?.(e.pointerId);
+      }
+      syncEditorStage();
+    });
+
+    editorStage?.addEventListener('pointermove', (e) => {
+      const rect = editorStage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      if (draggingOverlayId) {
+        const ov = draftOverlays.find((o) => o.id === draggingOverlayId);
+        if (!ov) return;
+        const pctX = ((e.clientX - rect.left) / rect.width) * 100;
+        const pctY = ((e.clientY - rect.top) / rect.height) * 100;
+        ov.x = Math.round(Math.min(92, Math.max(8, pctX)) * 10) / 10;
+        ov.y = Math.round(Math.min(92, Math.max(8, pctY)) * 10) / 10;
+        const domEl = stageOverlays.querySelector(`[data-crisp-ov-id="${ov.id}"]`);
+        if (domEl) {
+          domEl.style.left = `${ov.x}%`;
+          domEl.style.top = `${ov.y}%`;
+        }
+        return;
+      }
+
+      if (draggingPhoto && draftPhotoPreviewUrl) {
+        const dxPct = ((e.clientX - photoLastX) / rect.width) * 100;
+        const dyPct = ((e.clientY - photoLastY) / rect.height) * 100;
+        photoLastX = e.clientX;
+        photoLastY = e.clientY;
+        draftTransform.x = Math.min(80, Math.max(-80, draftTransform.x + dxPct));
+        draftTransform.y = Math.min(80, Math.max(-80, draftTransform.y + dyPct));
+        applyPhotoTransformStyle(stagePhoto, draftTransform);
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      draggingState = null;
-    });
+    const endDrag = () => {
+      draggingOverlayId = null;
+      draggingPhoto = false;
+    };
+    editorStage?.addEventListener('pointerup', endDrag);
+    editorStage?.addEventListener('pointercancel', endDrag);
 
+    // Publish 24-Hour Crisp
     publishBtn?.addEventListener('click', async () => {
       if (editorError) editorError.hidden = true;
       const cleanedOverlays = draftOverlays.filter(
         (o) => o.type !== 'text' || String(o.content || '').trim().length > 0
       );
 
-      if (!draftPhotoFile && cleanedOverlays.length === 0) {
+      if (!draftPhotoFile && cleanedOverlays.length === 0 && !draftMusicTrack) {
         if (editorError) {
-          editorError.textContent = 'Add a photo, text caption, or sticker before sharing your Crisp!';
+          editorError.textContent = 'Add a photo, text, music, or sticker before sharing your Crisp!';
           editorError.hidden = false;
         }
         return;
       }
 
       publishBtn.disabled = true;
-      publishBtn.textContent = draftPhotoFile ? 'Uploading Crisp...' : 'Frying Crisp...';
+      const origLabel = publishBtn.textContent;
+      publishBtn.textContent = draftPhotoFile ? 'Uploading Crisp...' : 'Sharing...';
 
       try {
+        stopAllMusicAudio();
         const client = ensureSupabaseReady();
         let uploadedUrl = null;
         if (draftPhotoFile) {
@@ -576,17 +927,20 @@
         const { error } = await client.from('v2_crisps').insert({
           user_id: currentUser.id,
           image_url: uploadedUrl,
-          bg_preset: draftBg,
+          bg_preset: draftBgPreset,
           image_fit: draftImageFit,
+          media_transform: normalizeTransform(draftTransform),
+          music_track: draftMusicTrack || null,
           overlays: cleanedOverlays,
           expires_at: expiresIso
         });
 
         if (error) throw new Error(error.message);
 
+        trackBakshoAnalytics?.('crisp_share', 'feed.html', currentUser.id);
         editorDialog?.close();
         await loadActiveCrisps();
-        showToast('🔥 Hot Crisp live for the next 24 hours!');
+        showToast('🥔 Crisp shared with your Box-mates for 24 hours!');
       } catch (err) {
         if (editorError) {
           editorError.textContent = err.message || 'Could not publish Crisp.';
@@ -594,12 +948,12 @@
         }
       } finally {
         publishBtn.disabled = false;
-        publishBtn.textContent = '🥔 Share Crisp (24h)';
+        publishBtn.textContent = origLabel;
       }
     });
 
     // =========================================================================
-    // FULL 24H CRISP VIEWER
+    // CRISP VIEWER (FULL-BLEED PHONE SCREEN + MUSIC PLAYBACK + SEGMENTED BARS)
     // =========================================================================
     function stopViewerLoop() {
       if (viewerRaf) {
@@ -608,72 +962,66 @@
       }
     }
 
-    function stepViewer(delta) {
+    function renderCurrentViewerSlide() {
       const group = groupedChefs[viewerGroupIdx];
-      if (!group) {
+      if (!group || !group.crisps.length) {
+        stopViewerLoop();
+        stopAllMusicAudio();
         viewerDialog?.close();
         return;
       }
 
-      const nextIdx = viewerCrispIdx + delta;
-      if (nextIdx >= 0 && nextIdx < group.crisps.length) {
-        viewerCrispIdx = nextIdx;
-        renderActiveViewerSlide();
-      } else if (delta > 0 && viewerGroupIdx + 1 < groupedChefs.length) {
-        viewerGroupIdx += 1;
-        viewerCrispIdx = 0;
-        renderActiveViewerSlide();
-      } else if (delta < 0 && viewerGroupIdx - 1 >= 0) {
-        viewerGroupIdx -= 1;
-        viewerCrispIdx = groupedChefs[viewerGroupIdx].crisps.length - 1;
-        renderActiveViewerSlide();
+      const crisp = group.crisps[viewerCrispIdx];
+      if (!crisp) return;
+
+      seenCrispIds.add(crisp.id);
+      persistSeenCrisps();
+
+      renderAvatarElement(viewerAvatar, group.username, group.avatarUrl);
+      viewerUsername.textContent = group.username;
+      viewerTime.textContent = `${calculateTimeDifference(crisp.created_at)} · ${formatHoursLeft(crisp.expires_at)}`;
+      viewerAuthor.dataset.viewerUserId = group.userId;
+
+      const isMine = group.userId === currentUser.id;
+      if (viewerDeleteBtn) viewerDeleteBtn.hidden = !isMine;
+      if (viewerReactBar) viewerReactBar.hidden = isMine;
+
+      applyBgClass(viewerStage, crisp.bg_preset);
+      if (crisp.image_url) {
+        viewerPhoto.src = crisp.image_url;
+        viewerPhoto.hidden = false;
+        viewerPhoto.classList.toggle('fit-cover', crisp.image_fit !== 'contain');
+        viewerPhoto.classList.toggle('fit-contain', crisp.image_fit === 'contain');
+        applyPhotoTransformStyle(viewerPhoto, crisp.media_transform);
       } else {
-        viewerDialog?.close();
-      }
-    }
-
-    function startViewerLoop() {
-      stopViewerLoop();
-      viewerElapsedMs = 0;
-      viewerLastTick = performance.now();
-
-      const tick = (now) => {
-        if (!viewerDialog?.open) {
-          stopViewerLoop();
-          return;
-        }
-        const dt = now - viewerLastTick;
-        viewerLastTick = now;
-
-        if (!viewerPaused) {
-          viewerElapsedMs += dt;
-          const pct = Math.min(100, (viewerElapsedMs / VIEW_DURATION_MS) * 100);
-          const activeFill = progressBarsEl?.querySelector(`[data-prog-idx="${viewerCrispIdx}"]`);
-          if (activeFill) activeFill.style.width = `${pct}%`;
-
-          if (viewerElapsedMs >= VIEW_DURATION_MS) {
-            stepViewer(1);
-            return;
-          }
-        }
-        viewerRaf = requestAnimationFrame(tick);
-      };
-
-      viewerRaf = requestAnimationFrame(tick);
-    }
-
-    function renderActiveViewerSlide() {
-      const group = groupedChefs[viewerGroupIdx];
-      const crisp = group?.crisps?.[viewerCrispIdx];
-      if (!group || !crisp) {
-        viewerDialog?.close();
-        return;
+        viewerPhoto.hidden = true;
+        viewerPhoto.removeAttribute('src');
+        viewerPhoto.style.transform = '';
       }
 
-      markCrispSeen(crisp.id);
-      renderStrip();
+      const overlays = Array.isArray(crisp.overlays) ? crisp.overlays : [];
+      viewerOverlays.innerHTML = overlays.map((ov) => renderOverlayItemMarkup(ov, false)).join('');
 
-      progressBarsEl.innerHTML = group.crisps
+      // Music badge & playback
+      if (crisp.music_track?.title) {
+        if (viewerMusicPill) {
+          viewerMusicPill.hidden = false;
+          viewerMusicPill.innerHTML = `<span class="music-eq-dot"></span> 🎵 <strong>${escapeHtml(
+            crisp.music_track.title
+          )}</strong> <small>· ${escapeHtml(crisp.music_track.artist || '')}</small>`;
+        }
+        if (viewerMuteBtn) {
+          viewerMuteBtn.hidden = false;
+          viewerMuteBtn.textContent = viewerMuted ? '🔇' : '🔊';
+        }
+        playTrackAudio(crisp.music_track, viewerMuted);
+      } else {
+        stopAllMusicAudio();
+        if (viewerMusicPill) viewerMusicPill.hidden = true;
+        if (viewerMuteBtn) viewerMuteBtn.hidden = true;
+      }
+
+      viewerProgress.innerHTML = group.crisps
         .map(
           (_, idx) => `
             <div class="crisp-prog-seg">
@@ -683,29 +1031,54 @@
         )
         .join('');
 
-      renderAvatarElement(viewerAvatarEl, group.username, group.avatarUrl);
-      viewerUsernameEl.textContent = group.username;
-      viewerTimeEl.textContent = `${calculateTimeDifference(crisp.created_at)} · ${formatHoursLeft(crisp.expires_at)}`;
-      viewerAuthorEl.dataset.crispAuthorId = group.userId;
-
-      const isMine = crisp.user_id === currentUser.id;
-      viewerDeleteBtn.hidden = !isMine;
-      viewerReactBar.hidden = isMine;
-
-      applyBgClass(viewerStage, crisp.bg_preset || 'sunset-roast');
-      if (crisp.image_url) {
-        viewerPhoto.src = crisp.image_url;
-        viewerPhoto.className = `crisp-stage-photo fit-${crisp.image_fit === 'contain' ? 'contain' : 'cover'}`;
-        viewerPhoto.hidden = false;
-      } else {
-        viewerPhoto.hidden = true;
-        viewerPhoto.removeAttribute('src');
-      }
-
-      const overlays = Array.isArray(crisp.overlays) ? crisp.overlays : [];
-      viewerOverlays.innerHTML = overlays.map((ov) => renderOverlayItemMarkup(ov, false)).join('');
-
+      viewerElapsedMs = 0;
+      viewerLastTick = performance.now();
       startViewerLoop();
+      renderStrip();
+    }
+
+    function advanceViewer(delta) {
+      const group = groupedChefs[viewerGroupIdx];
+      if (!group) return;
+
+      const nextIdx = viewerCrispIdx + delta;
+      if (nextIdx >= 0 && nextIdx < group.crisps.length) {
+        viewerCrispIdx = nextIdx;
+        renderCurrentViewerSlide();
+      } else if (delta > 0 && viewerGroupIdx + 1 < groupedChefs.length) {
+        viewerGroupIdx += 1;
+        viewerCrispIdx = 0;
+        renderCurrentViewerSlide();
+      } else if (delta < 0 && viewerGroupIdx - 1 >= 0) {
+        viewerGroupIdx -= 1;
+        viewerCrispIdx = Math.max(0, groupedChefs[viewerGroupIdx].crisps.length - 1);
+        renderCurrentViewerSlide();
+      } else if (delta > 0) {
+        stopViewerLoop();
+        stopAllMusicAudio();
+        viewerDialog?.close();
+      }
+    }
+
+    function startViewerLoop() {
+      stopViewerLoop();
+      const step = (now) => {
+        if (!viewerDialog?.open) return;
+        const dt = Math.max(0, now - viewerLastTick);
+        viewerLastTick = now;
+        if (!viewerPaused) {
+          viewerElapsedMs += dt;
+          const pct = Math.min(100, (viewerElapsedMs / VIEW_DURATION_MS) * 100);
+          const activeBar = viewerProgress.querySelector(`[data-prog-idx="${viewerCrispIdx}"]`);
+          if (activeBar) activeBar.style.width = `${pct}%`;
+          if (viewerElapsedMs >= VIEW_DURATION_MS) {
+            advanceViewer(1);
+            return;
+          }
+        }
+        viewerRaf = requestAnimationFrame(step);
+      };
+      viewerRaf = requestAnimationFrame(step);
     }
 
     function openCrispGroup(groupIdx) {
@@ -713,29 +1086,48 @@
       viewerGroupIdx = groupIdx;
       const firstUnseen = groupedChefs[groupIdx].crisps.findIndex((c) => !seenCrispIds.has(c.id));
       viewerCrispIdx = firstUnseen >= 0 ? firstUnseen : 0;
+      viewerPaused = false;
       if (!viewerDialog.open) viewerDialog.showModal();
-      renderActiveViewerSlide();
+      renderCurrentViewerSlide();
     }
 
-    viewerDialog?.addEventListener('close', stopViewerLoop);
-    viewerStage?.addEventListener('pointerdown', () => { viewerPaused = true; });
-    window.addEventListener('pointerup', () => { viewerPaused = false; });
+    viewerMuteBtn?.addEventListener('click', () => {
+      viewerMuted = !viewerMuted;
+      viewerMuteBtn.textContent = viewerMuted ? '🔇' : '🔊';
+      if (activeAudioCleanup?.setMuted) {
+        activeAudioCleanup.setMuted(viewerMuted);
+      }
+    });
 
-    viewerPrevBtn?.addEventListener('click', () => stepViewer(-1));
-    viewerNextBtn?.addEventListener('click', () => stepViewer(1));
+    viewerPrevBtn?.addEventListener('click', () => advanceViewer(-1));
+    viewerNextBtn?.addEventListener('click', () => advanceViewer(1));
 
-    viewerAuthorEl?.addEventListener('click', () => {
-      const uid = viewerAuthorEl.dataset.crispAuthorId;
+    viewerStage?.addEventListener('pointerdown', () => {
+      viewerPaused = true;
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+      viewerStage?.addEventListener(ev, () => {
+        viewerPaused = false;
+      });
+    });
+
+    viewerDialog?.addEventListener('close', () => {
+      stopViewerLoop();
+      stopAllMusicAudio();
+    });
+
+    viewerAuthor?.addEventListener('click', () => {
+      const uid = viewerAuthor.dataset.viewerUserId;
       if (uid) {
         viewerDialog?.close();
-        openUserProfileCard(uid);
+        openUserProfileCard?.(uid);
       }
     });
 
     viewerDeleteBtn?.addEventListener('click', async () => {
       const group = groupedChefs[viewerGroupIdx];
       const crisp = group?.crisps?.[viewerCrispIdx];
-      if (!crisp || crisp.user_id !== currentUser.id) return;
+      if (!crisp) return;
       viewerPaused = true;
       if (!window.confirm('Delete this Crisp permanently?')) {
         viewerPaused = false;
@@ -748,6 +1140,7 @@
         showToast(error.message || 'Could not delete Crisp.');
         return;
       }
+      stopAllMusicAudio();
       await loadActiveCrisps();
       showToast('Crisp deleted.');
       viewerDialog?.close();
@@ -772,7 +1165,6 @@
       showToast(`Sent ${emoji} to ${group.username}'s Crisp!`);
     });
 
-    // Strip clicks & horizontal scroll buttons
     trackEl.addEventListener('click', (e) => {
       if (e.target.closest('[data-open-crisp-editor]')) {
         openCrispEditor();
@@ -793,7 +1185,6 @@
       trackEl.scrollBy({ left: 240, behavior: 'smooth' });
     });
 
-    // Realtime subscription for live Crisps
     if (supabaseClient) {
       supabaseClient
         .channel('v2-crisps-live')

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en" data-dark="1" data-palette="potato">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Alur Baksho V2 — Command Center</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d91e1e'/%3E%3Cg transform='rotate(-28 16 16)'%3E%3Cpath d='M6 16.5C6 11.2 10.6 8.2 16.8 8.4C22.4 8.6 26.2 11.5 26.2 16.2C26.2 21.1 21.8 24.2 15.4 24.1C9.6 24 6 21.3 6 16.5Z' fill='%23E5A034' stroke='%237A4608' stroke-width='1.5'/%3E%3Cpath d='M9.5 12.2C12.6 10.4 17.8 10.3 21.4 11.8' stroke='%23FBE29D' stroke-width='1.6' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3C/svg%3E">
+  <script>
+    (function () {
+      function readCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        if (m) return decodeURIComponent(m[1]);
+        try { return localStorage.getItem(name); } catch (_) { return null; }
+      }
+      var dark = readCookie('ab_v2_dark');
+      document.documentElement.dataset.dark = dark === '0' ? '0' : '1';
+      var palette = readCookie('ab_v2_palette') || 'potato';
+      document.documentElement.dataset.palette = palette;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <style>
+    body.admin-page {
+      min-height: 100vh;
+      background: var(--bg-page);
+      color: var(--text-primary);
+    }
+    .admin-boot-guard {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .admin-vault-shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .admin-vault-card {
+      width: min(450px, 100%);
+      padding: 28px;
+      border-radius: 22px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-dialog);
+    }
+    .admin-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px clamp(14px, 3vw, 32px) 48px;
+    }
+    .admin-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .admin-topbar-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 11px;
+      margin-bottom: 18px;
+    }
+    .admin-kpi-card {
+      padding: 14px 15px;
+      border: 1px solid var(--border-default);
+      border-radius: 16px;
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+    }
+    .admin-kpi-card span {
+      display: block;
+      color: var(--text-faint);
+      font: 800 10.5px/1.2 'Manrope', sans-serif;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+    .admin-kpi-card strong {
+      display: block;
+      margin-top: 6px;
+      font: 800 26px/1.1 'Manrope', sans-serif;
+      color: var(--text-primary);
+    }
+    .admin-kpi-card small {
+      display: block;
+      margin-top: 4px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+    }
+    .admin-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 16px;
+      scrollbar-width: none;
+    }
+    .admin-tabs::-webkit-scrollbar { display: none; }
+    .admin-tab-btn {
+      flex: 0 0 auto;
+      height: 38px;
+      padding: 0 15px;
+      border: 1px solid var(--border-default);
+      border-radius: 999px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font: 800 12.5px/1 'Manrope', sans-serif;
+    }
+    .admin-tab-btn.active {
+      background: var(--btn-solid-bg);
+      color: var(--btn-solid-text);
+      border-color: transparent;
+    }
+    .admin-grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 920px) {
+      .admin-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .admin-panel-card {
+      padding: 18px;
+      border: 1px solid var(--border-default);
+      border-radius: 18px;
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+    .admin-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .admin-card-head h2 {
+      margin: 3px 0 0;
+      font: 800 18px/1.2 'Manrope', sans-serif;
+    }
+    .admin-chart-wrap {
+      position: relative;
+      width: 100%;
+      overflow-x: auto;
+    }
+    .admin-svg-chart {
+      width: 100%;
+      min-width: 500px;
+      height: 240px;
+      display: block;
+    }
+    .device-bar-row {
+      margin-bottom: 12px;
+    }
+    .device-bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .device-bar-track {
+      height: 9px;
+      border-radius: 999px;
+      background: var(--bg-surface-subtle);
+      overflow: hidden;
+    }
+    .device-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--btn-solid-bg);
+    }
+    .admin-table-wrap {
+      overflow-x: auto;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .admin-table th,
+    .admin-table td {
+      padding: 10px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    .admin-table th {
+      color: var(--text-faint);
+      font: 800 10.5px/1.2 'Manrope', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .status-chip.ok { background: rgba(22, 163, 74, 0.15); color: #22c55e; }
+    .status-chip.warn { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+    .status-chip.ban { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border); }
+    .status-chip.super { background: var(--accent-surface); color: var(--accent-strong); border: 1px solid var(--accent-border); }
+    .admin-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .mono-hash {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body class="admin-page">
+  <!-- Zero-Trust Boot Guard (nothing rendered until Super Admin JWT is verified) -->
+  <div id="admin-boot-guard" class="admin-boot-guard">
+    <div>🛡️ Verifying Zero-Trust Super Admin Clearance...</div>
+  </div>
+
+  <!-- Layer 2: Step-Up PBKDF2-SHA256 Admin Vault Gate -->
+  <main id="admin-vault-screen" class="admin-vault-shell" hidden>
+    <section class="admin-vault-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+        <span class="env-genre-pill">🛡️ ZERO-TRUST VAULT</span>
+        <a href="feed.html" class="comment-link-btn">← Back to Feed</a>
+      </div>
+      <h1 id="vault-heading" style="margin:0 0 6px;font:800 24px/1.2 'Manrope',sans-serif;">Unlock Command Center</h1>
+      <p id="vault-subtitle" style="margin:0 0 16px;color:var(--text-muted);font-size:13px;line-height:1.5;">
+        Verified as <strong id="vault-admin-email"></strong>. Enter your Step-Up Admin Vault passphrase to decrypt administrative controls.
+      </p>
+
+      <form id="admin-vault-form" novalidate>
+        <label class="field-label" for="vault-passphrase-input" id="vault-label">Admin Vault Passphrase</label>
+        <div class="input-wrap" style="margin-top:6px;">
+          <input type="password" id="vault-passphrase-input" placeholder="Enter Vault passphrase (min 6 chars)" autocomplete="off" required>
+        </div>
+
+        <div id="vault-confirm-wrap" style="margin-top:10px;" hidden>
+          <label class="field-label" for="vault-confirm-input">Confirm New Vault Passphrase</label>
+          <div class="input-wrap" style="margin-top:6px;">
+            <input type="password" id="vault-confirm-input" placeholder="Repeat Vault passphrase" autocomplete="off">
+          </div>
+        </div>
+
+        <div id="vault-error" class="form-message form-message-error" role="alert" hidden style="margin-top:12px;"></div>
+
+        <button type="submit" id="vault-submit-btn" class="button button-primary button-wide" style="margin-top:14px;">
+          🔓 Unlock Admin Vault
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Main Unlocked Super Admin Command Center -->
+  <div id="admin-console-shell" class="admin-shell" hidden>
+    <header class="admin-topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a class="brand" href="feed.html" title="Return to Alur Baksho Feed">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              <g transform="rotate(-28 16 16)">
+                <path d="M5.4 16.6C5.4 11.4 9.8 8.3 16.4 8.5C21.8 8.7 26.6 11.1 26.6 16.1C26.6 20.9 22.1 24.1 15.2 24.0C9.1 23.9 5.4 21.2 5.4 16.6Z" fill="#E39D2E" stroke="#754307" stroke-width="1.45"/>
+                <path d="M9.4 12.1C12.7 10.3 18.1 10.2 21.8 11.8" stroke="#FFF0BE" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+              </g>
+            </svg>
+          </span>
+          <span class="brand-wordmark">Alur<span>Admin</span></span>
+        </a>
+        <span class="status-chip super">🛡️ SUPER ADMIN</span>
+      </div>
+
+      <div class="admin-topbar-actions">
+        <button type="button" id="admin-refresh-btn" class="button button-outline" style="min-height:36px;padding:0 13px;font-size:12px;">↻ Refresh Live Data</button>
+        <button type="button" id="admin-change-vault-btn" class="button button-outline" style="min-height:36px;padding:0 13px;font-size:12px;">🔑 Vault PIN</button>
+        <button type="button" id="admin-lock-vault-btn" class="button button-outline" style="min-height:36px;padding:0 13px;font-size:12px;">🔒 Lock Vault</button>
+        <a href="feed.html" class="button button-dark" style="min-height:36px;padding:0 14px;font-size:12px;text-decoration:none;">← Back to Kitchen</a>
+      </div>
+    </header>
+
+    <!-- 8 Live Google-Analytics-Style KPI Cards -->
+    <section id="admin-kpi-grid" class="admin-kpi-grid" aria-label="Platform key metrics"></section>
+
+    <!-- Navigation Tabs -->
+    <nav class="admin-tabs" role="tablist">
+      <button type="button" class="admin-tab-btn active" data-admin-tab="analytics">📊 Analytics &amp; Growth</button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="users">👥 Chefs &amp; Moderation</button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="firewall">🚫 Email &amp; IP Firewall</button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="content">🥔 Posts, Comments &amp; Crisps</button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="boxes">📦 Boxes, Chat &amp; Audit Log</button>
+    </nav>
+
+    <!-- TAB 1: GOOGLE-ANALYTICS-STYLE INTERACTIVE CHARTS -->
+    <section id="admin-tab-analytics">
+      <div class="admin-grid-2">
+        <div class="admin-panel-card" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <div>
+              <span class="eyebrow">14-DAY TELEMETRY</span>
+              <h2>Platform Growth &amp; Engagement</h2>
+            </div>
+            <div class="feed-sort-pills" id="chart-metric-pills">
+              <button type="button" class="sort-pill active" data-chart-metric="activeUsers">Active Chefs</button>
+              <button type="button" class="sort-pill" data-chart-metric="pageViews">Views</button>
+              <button type="button" class="sort-pill" data-chart-metric="signups">Signups</button>
+              <button type="button" class="sort-pill" data-chart-metric="posts">Potatoes</button>
+              <button type="button" class="sort-pill" data-chart-metric="chatMessages">Chat</button>
+            </div>
+          </div>
+          <div id="admin-svg-chart-container" class="admin-chart-wrap"></div>
+        </div>
+
+        <div class="admin-panel-card" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <div>
+              <span class="eyebrow">DEVICE TELEMETRY</span>
+              <h2>Sessions by Form Factor</h2>
+            </div>
+          </div>
+          <div id="admin-device-breakdown"></div>
+          <div class="profile-divider" style="margin:14px 0;"></div>
+          <div>
+            <span class="eyebrow">SECURITY POSTURE</span>
+            <p style="margin:6px 0 0;font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+              ✅ Zero-Trust JWT + PBKDF2 Vault active<br>
+              ✅ Magic-byte &amp; 8 MB image bomb gate active<br>
+              ✅ Postgres RLS &amp; Zalgo/spam gate active
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-panel-card" style="margin-top:16px;">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">TAMPER-EVIDENT SECURITY TRAIL</span>
+            <h2>Recent Admin &amp; Security Events</h2>
+          </div>
+        </div>
+        <div id="admin-recent-audit-preview" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: USERS & MODERATION -->
+    <section id="admin-tab-users" hidden>
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">COMPLETE USER DIRECTORY</span>
+            <h2>Manage Chefs, Warnings, Suspensions &amp; Password Resets</h2>
+          </div>
+          <input type="search" id="admin-user-search" class="dialog-input" style="max-width:300px;margin-top:0;padding:8px 12px;" placeholder="Search username, email, or IP...">
+        </div>
+        <div id="admin-users-table-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EMAIL & IP FIREWALL -->
+    <section id="admin-tab-firewall" hidden>
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">PERMANENT NETWORK &amp; IDENTITY BLOCKLIST</span>
+            <h2>Add Manual Email or IP Hash Ban</h2>
+          </div>
+        </div>
+        <form id="admin-manual-ban-form" style="display:grid;grid-template-columns:150px 1fr 1fr auto;gap:10px;align-items:end;">
+          <div>
+            <label class="field-label" for="ban-entity-type" style="margin-top:0;">Target Type</label>
+            <select id="ban-entity-type" class="dialog-input" style="margin-top:4px;">
+              <option value="email">Email Address</option>
+              <option value="ip_hash">IP SHA-256 Hash</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="ban-entity-value" style="margin-top:0;">Email or IP Hash</label>
+            <input type="text" id="ban-entity-value" class="dialog-input" style="margin-top:4px;" placeholder="spammer@domain.com or 64-char sha256" required>
+          </div>
+          <div>
+            <label class="field-label" for="ban-entity-reason" style="margin-top:0;">Ban Reason</label>
+            <input type="text" id="ban-entity-reason" class="dialog-input" style="margin-top:4px;" placeholder="Reason shown on block screen" required>
+          </div>
+          <button type="submit" class="button button-dark" style="height:42px;">🚫 Block Target</button>
+        </form>
+      </div>
+
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">ACTIVE FIREWALL RULES</span>
+            <h2>Blocked Users, Emails &amp; Networks</h2>
+          </div>
+        </div>
+        <div id="admin-bans-table-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: POSTS, COMMENTS & 24H CRISPS -->
+    <section id="admin-tab-content" hidden>
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">CONTENT MODERATION</span>
+            <h2>Inspect, Edit, or Remove Any Content</h2>
+          </div>
+          <div class="feed-sort-pills">
+            <button type="button" class="sort-pill active" data-content-subtab="posts">🥔 Posts</button>
+            <button type="button" class="sort-pill" data-content-subtab="comments">💬 Comments (incl. Anon)</button>
+            <button type="button" class="sort-pill" data-content-subtab="crisps">🔥 Active 24h Crisps</button>
+          </div>
+        </div>
+        <div id="admin-content-table-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: BOXES, CHAT & FULL AUDIT LOG -->
+    <section id="admin-tab-boxes" hidden>
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">BAKSHO GOVERNANCE</span>
+            <h2>All Created Boxes &amp; Environments</h2>
+          </div>
+        </div>
+        <div id="admin-boxes-table-wrap" class="admin-table-wrap"></div>
+      </div>
+
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">LIVE BOX CHAT MODERATION</span>
+            <h2>Recent Chat Messages</h2>
+          </div>
+        </div>
+        <div id="admin-messages-table-wrap" class="admin-table-wrap"></div>
+      </div>
+
+      <div class="admin-panel-card">
+        <div class="admin-card-head">
+          <div>
+            <span class="eyebrow">SECURITY AUDIT LOG</span>
+            <h2>Complete Administrative Trail</h2>
+          </div>
+        </div>
+        <div id="admin-full-audit-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Action Modal for Warn / Suspend / Ban / Password Reset / Edit -->
+  <dialog id="admin-action-dialog" class="app-dialog" aria-labelledby="admin-modal-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow" id="admin-modal-eyebrow">MODERATION ACTION</span>
+        <h2 id="admin-modal-title">Action</h2>
+      </div>
+      <button type="button" class="dialog-close" id="admin-modal-close-btn" aria-label="Close">✕</button>
+    </div>
+    <form id="admin-action-form" novalidate>
+      <div id="admin-modal-fields" style="display:grid;gap:10px;"></div>
+      <div id="admin-modal-error" class="form-message form-message-error" role="alert" hidden style="margin-top:10px;"></div>
+      <div class="dialog-actions" style="margin-top:14px;">
+        <button type="button" class="button button-outline" id="admin-modal-cancel-btn">Cancel</button>
+        <button type="submit" id="admin-modal-submit-btn" class="button button-dark">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/utils/theme.js"></script>
+  <script src="js/vendor/supabase.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/utils/api.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

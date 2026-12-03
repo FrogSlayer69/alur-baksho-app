@@ -1,4 +1,4 @@
-// Shared Authentication, Avatar Chrome, & Logout Helpers for Alur Baksho V2
+// Shared Authentication, Security Gate Verification, Avatar Chrome, & Logout Helpers for Alur Baksho V2
 
 function renderAvatarElement(element, username, imageUrl) {
   if (!element) return;
@@ -34,13 +34,20 @@ async function redirectIfAuthenticated() {
     hidePotatoLoader();
     return false;
   }
+
+  const gate = await checkPlatformAccessGate(null);
+  if (gate?.blocked) return true;
+
+  trackBakshoAnalytics('page_view', null, null);
+
   if (isPasswordRecoveryUrl()) {
     hidePotatoLoader();
     return false;
   }
   const { data } = await supabaseClient.auth.getSession();
   if (data?.session?.user) {
-    await syncUserProfile(data.session.user);
+    const synced = await syncUserProfile(data.session.user);
+    if (!synced) return true; // Blocked/suspended screen rendered
     window.location.replace('feed.html');
     return true;
   }
@@ -63,7 +70,14 @@ async function protectPage() {
     return null;
   }
 
-  return syncUserProfile(data.session.user);
+  const gate = await checkPlatformAccessGate(data.session.access_token);
+  if (gate?.blocked) return null;
+
+  const synced = await syncUserProfile(data.session.user);
+  if (synced) {
+    trackBakshoAnalytics('page_view', null, synced.id);
+  }
+  return synced;
 }
 
 async function handleLogout() {
@@ -123,6 +137,11 @@ function populateUserChrome(user) {
 
   document.querySelectorAll('[data-read-receipts-toggle]').forEach((toggle) => {
     toggle.checked = user.readReceiptsEnabled !== false;
+  });
+
+  // Reveal Super Admin Console entry ONLY for verified Super Admin
+  document.querySelectorAll('[data-super-admin-only]').forEach((el) => {
+    el.hidden = !user.isSuperAdmin;
   });
 }
 

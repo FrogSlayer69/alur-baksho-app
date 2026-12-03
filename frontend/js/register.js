@@ -1,17 +1,16 @@
-// Instant Registration + Direct Avatar Upload + Rizz Bio for Alur Baksho V2
+// Instant Registration + Security Gates + Interactive Avatar Focus Editor + Rizz Bio for Alur Baksho V2
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const redirected = await redirectIfAuthenticated();
-  if (redirected) return;
-
+document.addEventListener('DOMContentLoaded', () => {
   const registerForm = document.getElementById('register-form');
   const usernameInput = document.getElementById('username');
   const emailInput = document.getElementById('email');
   const passwordInput = document.getElementById('password');
+  const passwordWarning = document.getElementById('register-password-warning');
   const rizzInput = document.getElementById('rizz');
   const imageFileInput = document.getElementById('register-image-file');
   const fileNameLabel = document.getElementById('register-file-name');
   const avatarPreview = document.getElementById('register-avatar-preview');
+  const focusFileBtn = document.getElementById('register-file-focus');
   const clearFileBtn = document.getElementById('register-file-clear');
   const errorBox = document.getElementById('register-error');
   const successBox = document.getElementById('register-success');
@@ -21,6 +20,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const formOpenedAt = Date.now();
 
   let previewUrl = null;
+  let activeAvatarFile = null;
+  let originalAvatarFile = null;
+
+  passwordInput?.addEventListener('focus', () => {
+    if (passwordWarning) passwordWarning.hidden = false;
+  });
 
   document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -37,16 +42,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       URL.revokeObjectURL(previewUrl);
       previewUrl = null;
     }
+    activeAvatarFile = null;
+    originalAvatarFile = null;
     if (imageFileInput) imageFileInput.value = '';
-    if (fileNameLabel) fileNameLabel.textContent = 'JPG, PNG, WebP or GIF';
+    if (fileNameLabel) fileNameLabel.textContent = 'JPG, PNG, WebP or GIF (max 8 MB)';
     if (avatarPreview) {
       avatarPreview.hidden = true;
       avatarPreview.removeAttribute('src');
     }
+    if (focusFileBtn) focusFileBtn.hidden = true;
     if (clearFileBtn) clearFileBtn.hidden = true;
   }
 
-  imageFileInput?.addEventListener('change', () => {
+  function applyAvatarFilePreview(file) {
+    activeAvatarFile = file;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    fileNameLabel.textContent = file.name;
+    avatarPreview.src = previewUrl;
+    avatarPreview.hidden = false;
+    if (focusFileBtn) focusFileBtn.hidden = file.type === 'image/gif';
+    clearFileBtn.hidden = false;
+  }
+
+  imageFileInput?.addEventListener('change', async () => {
     errorBox.hidden = true;
     const file = imageFileInput.files?.[0];
     if (!file) {
@@ -54,17 +73,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     try {
-      validateImageFile(file);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      previewUrl = URL.createObjectURL(file);
-      fileNameLabel.textContent = file.name;
-      avatarPreview.src = previewUrl;
-      avatarPreview.hidden = false;
-      clearFileBtn.hidden = false;
+      originalAvatarFile = file;
+      const result = await openImageFocusEditor(file, { mode: 'avatar', forceOpen: false });
+      applyAvatarFilePreview(result.file);
     } catch (err) {
       clearSelectedAvatar();
       errorBox.textContent = err.message;
       errorBox.hidden = false;
+    }
+  });
+
+  focusFileBtn?.addEventListener('click', async () => {
+    const source = originalAvatarFile || activeAvatarFile;
+    if (!source) return;
+    try {
+      const result = await openImageFocusEditor(source, { mode: 'avatar', forceOpen: true });
+      applyAvatarFilePreview(result.file);
+    } catch (err) {
+      showError(err.message);
     }
   });
 
@@ -85,10 +111,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const email = emailInput.value.trim().toLowerCase();
     const password = passwordInput.value;
     const rizz = rizzInput.value.trim().slice(0, 280);
-    const avatarFile = imageFileInput?.files?.[0] || null;
+    const avatarFile = activeAvatarFile || imageFileInput?.files?.[0] || null;
 
     if (username.length < 3) {
       showError('Your username must be at least 3 characters.');
+      return;
+    }
+    const nameGateErr = validateTextSecurityGate(username, 60, 'Username');
+    if (nameGateErr) {
+      showError(nameGateErr);
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) {
@@ -97,6 +128,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (password.length < 8) {
       showError('Choose a password with at least 8 characters.');
+      return;
+    }
+    const rizzGateErr = validateTextSecurityGate(rizz, 280, 'Rizz bio');
+    if (rizzGateErr) {
+      showError(rizzGateErr);
       return;
     }
 
@@ -108,7 +144,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const client = ensureSupabaseReady();
       const fnName = supabaseConfig?.registerFunction || 'register-v2';
 
-      // Call register-v2 Edge Function for instant email-confirmed signup + Baksho Shield protection
       const endpoint = `${supabaseConfig.url}/functions/v1/${fnName}`;
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -127,11 +162,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       const payload = await res.json().catch(() => ({}));
+      if (res.status === 403 && payload?.blocked) {
+        renderAccessBlockedScreen({
+          blocked: true,
+          kind: payload.kind || 'ip_ban',
+          reason: payload.message || 'Registration restricted.'
+        });
+        return;
+      }
       if (!res.ok) {
         throw new Error(payload?.message || 'Could not create your account.');
       }
 
-      // Sign in immediately so session + storage RLS are active
       const { data: signInData, error: signInError } = await client.auth.signInWithPassword({
         email,
         password
@@ -156,13 +198,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             id: authUser.id,
             username,
             rizz,
+            read_receipts_enabled: true,
             ...(uploadedAvatarUrl ? { avatar_url: uploadedAvatarUrl } : {})
           },
           { onConflict: 'id' }
         );
 
-      await syncUserProfile(authUser);
-      window.location.replace('feed.html');
+      const synced = await syncUserProfile(authUser);
+      if (synced) {
+        window.location.replace('feed.html');
+      }
     } catch (err) {
       hidePotatoLoader(0);
       showError(err.message || 'Could not create your account.');
@@ -170,4 +215,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (submitLabel) submitLabel.textContent = 'Enter Alur Baksho';
     }
   });
+
+  redirectIfAuthenticated();
 });

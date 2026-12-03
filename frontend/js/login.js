@@ -1,12 +1,10 @@
-// Login (Email OR Username) + Forgot Password + Recovery Link Unlock Flow for Alur Baksho V2
+// Login (Email OR Username) + Password Focus Warning + Forgot Password + localhost:3000 Recovery Unlock Flow
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const redirected = await redirectIfAuthenticated();
-  if (redirected) return;
-
+document.addEventListener('DOMContentLoaded', () => {
   const loginForm = document.getElementById('login-form');
   const identifierInput = document.getElementById('email');
   const passwordInput = document.getElementById('password');
+  const passwordWarning = document.getElementById('password-focus-warning');
   const errorBox = document.getElementById('login-error');
   const submitButton = document.getElementById('login-submit');
   const submitLabel = submitButton?.querySelector('span');
@@ -27,6 +25,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const resetFeedback = document.getElementById('reset-feedback');
   const resetSubmitBtn = document.getElementById('reset-submit-btn');
 
+  function openDialogSafe(dlg) {
+    if (!dlg) return;
+    try {
+      if (!dlg.open) dlg.showModal();
+    } catch (_) {
+      dlg.setAttribute('open', '');
+    }
+  }
+
+  function closeDialogSafe(dlg) {
+    if (!dlg) return;
+    try {
+      if (dlg.open) dlg.close();
+    } catch (_) {}
+    dlg.removeAttribute('open');
+  }
+
+  // Show warning banner when user focuses password field
+  passwordInput?.addEventListener('focus', () => {
+    if (passwordWarning) passwordWarning.hidden = false;
+  });
+
   document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = document.getElementById(btn.dataset.togglePassword);
@@ -39,14 +59,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.querySelectorAll('[data-close-auth-dialog]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const dlg = document.getElementById(btn.dataset.closeAuthDialog);
-      if (dlg?.open) dlg.close();
+      closeDialogSafe(document.getElementById(btn.dataset.closeAuthDialog));
     });
   });
 
   [forgotDialog, resetDialog].forEach((dlg) => {
     dlg?.addEventListener('click', (e) => {
-      if (e.target === dlg) dlg.close();
+      if (e.target === dlg) closeDialogSafe(dlg);
     });
   });
 
@@ -64,15 +83,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function openRecoveryResetDialog() {
-    if (forgotDialog?.open) forgotDialog.close();
+    closeDialogSafe(forgotDialog);
     if (resetFeedback) resetFeedback.hidden = true;
-    if (resetDialog && !resetDialog.open) {
-      resetDialog.showModal();
-      setTimeout(() => newPasswordInput?.focus(), 60);
-    }
+    openDialogSafe(resetDialog);
+    setTimeout(() => newPasswordInput?.focus(), 60);
   }
 
-  // Surface clear explanation if user arrived with an expired/consumed hash error (#error=access_denied&error_code=otp_expired)
+  // Open Forgot Password Modal immediately on click (attached synchronously on DOMContentLoaded!)
+  forgotBtn?.addEventListener('click', () => {
+    if (forgotFeedback) forgotFeedback.hidden = true;
+    if (forgotEmailInput && identifierInput?.value.trim()) {
+      forgotEmailInput.value = identifierInput.value.trim();
+    }
+    openDialogSafe(forgotDialog);
+    setTimeout(() => forgotEmailInput?.focus(), 50);
+  });
+
+  // Surface clear explanation if user arrived with an expired/consumed hash error
   if (window.location.hash && window.location.hash.includes('error=')) {
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const errCode = hashParams.get('error_code') || '';
@@ -80,22 +107,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.history.replaceState({}, document.title, window.location.pathname);
     showError(
       errCode === 'otp_expired'
-        ? 'That password reset link has expired or was already used (each reset link works once). Click "Forgot password?" to send a fresh link.'
+        ? 'That password reset link has expired or was already used (each reset link works once). Click "Forgot password?" to request a fresh link.'
         : errDesc || 'Authentication link could not be verified. Please request a new reset link.'
     );
   }
 
-  // Open Forgot Password Modal
-  forgotBtn?.addEventListener('click', () => {
-    if (forgotFeedback) forgotFeedback.hidden = true;
-    if (forgotEmailInput && identifierInput?.value.trim()) {
-      forgotEmailInput.value = identifierInput.value.trim();
-    }
-    forgotDialog?.showModal();
-    setTimeout(() => forgotEmailInput?.focus(), 50);
-  });
-
-  // Submit Forgot Password Request (supports Email OR Username via auth-v2)
+  // Submit Forgot Password Request via auth-v2 (verifies delivery honestly for Email OR Username)
   forgotForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (forgotFeedback) forgotFeedback.hidden = true;
@@ -107,40 +124,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     forgotSubmitBtn.disabled = true;
-    forgotSubmitBtn.textContent = 'Sending link...';
+    forgotSubmitBtn.textContent = 'Checking...';
 
     try {
       ensureSupabaseReady();
-      const redirectTo = `${window.location.origin}${window.location.pathname}?recovery=1`;
+      const res = await fetch(`${supabaseConfig.url}/functions/v1/auth-v2`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseConfig.key
+        },
+        body: JSON.stringify({
+          action: 'recover',
+          identifier,
+          appOrigin: window.location.origin
+        })
+      });
 
-      if (identifier.includes('@')) {
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(identifier.toLowerCase(), {
-          redirectTo
-        });
-        if (error) {
-          if (/rate limit|too many/i.test(error.message)) {
-            throw new Error('Email rate limit reached (Supabase free mailer allows ~2 emails/hour). Please wait a bit and retry.');
-          }
-          throw new Error(error.message || 'Could not send reset email right now.');
-        }
-      } else {
-        const res = await fetch(`${supabaseConfig.url}/functions/v1/auth-v2`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: supabaseConfig.key
-          },
-          body: JSON.stringify({ action: 'recover', identifier, redirectTo })
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(payload?.message || 'Could not send reset email right now.');
-        }
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          payload?.message ||
+            'Automated email recovery is currently unavailable for this account. Please contact the Admin to reset your password.'
+        );
       }
 
       showMessage(
         forgotFeedback,
-        'Reset link sent! Check your inbox. (Tip: right-click "Reset password" in the email -> Copy link address and paste below if your Site URL still points to localhost:3000!)',
+        payload?.message ||
+          'Reset request submitted! If the link in your email opens localhost:3000/#access_token=..., copy that full URL and paste it in the Unlock box below.',
         true
       );
     } catch (err) {
@@ -151,11 +163,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Unlock recovery session from a pasted `localhost:3000/#access_token=...` or email `/auth/v1/verify?token=...` URL
+  // Unlock recovery session from a pasted `localhost:3000/#access_token=...` or `/auth/v1/verify?token=...` URL
   forgotPasteBtn?.addEventListener('click', async () => {
     const raw = (forgotPasteInput?.value || '').trim();
     if (!raw) {
-      showMessage(forgotFeedback, 'Paste the reset link from your email or browser address bar first.', false);
+      showMessage(forgotFeedback, 'Paste the full URL from your browser address bar or email link first.', false);
       return;
     }
 
@@ -172,7 +184,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const searchParams = parsedUrl ? parsedUrl.searchParams : new URLSearchParams(raw);
 
       if (hashParams.get('error_code') === 'otp_expired' || searchParams.get('error_code') === 'otp_expired') {
-        throw new Error('That link was already consumed or expired! Send a fresh Reset Link above, then right-click "Reset password" in Gmail -> Copy link address and paste it here.');
+        throw new Error(
+          'That link was already consumed or expired! Request a fresh link above, click it once, and paste the localhost:3000/#access_token=... URL here.'
+        );
       }
 
       const accessToken = hashParams.get('access_token');
@@ -199,39 +213,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      throw new Error('Could not find a valid recovery token in that link. Copy the full "Reset password" link from your email and try again.');
+      throw new Error(
+        'Could not find a valid recovery token in that URL. Copy the full address bar URL (including #access_token=...) and try again.'
+      );
     } catch (err) {
       showMessage(forgotFeedback, err.message || 'Invalid or expired reset link.', false);
     } finally {
       forgotPasteBtn.disabled = false;
     }
   });
-
-  // Detect Password Recovery Session automatically when arriving via valid Redirect URL
-  if (supabaseClient) {
-    supabaseClient.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        openRecoveryResetDialog();
-      }
-    });
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlTokenHash = urlParams.get('token_hash');
-    if (urlTokenHash && (urlParams.get('type') === 'recovery' || urlParams.get('recovery') === '1')) {
-      const { error } = await supabaseClient.auth.verifyOtp({
-        token_hash: urlTokenHash,
-        type: 'recovery'
-      });
-      if (!error) {
-        openRecoveryResetDialog();
-      }
-    } else if (typeof isPasswordRecoveryUrl === 'function' && isPasswordRecoveryUrl()) {
-      const { data } = await supabaseClient.auth.getSession();
-      if (data?.session) {
-        openRecoveryResetDialog();
-      }
-    }
-  }
 
   // Submit New Password from Recovery Dialog
   resetForm?.addEventListener('submit', async (event) => {
@@ -270,7 +260,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Email OR Username + Password Sign In
+  // Email OR Username + Password Sign-In (routed via auth-v2 so IP/Email bans & Suspensions are enforced!)
   loginForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (errorBox) errorBox.hidden = true;
@@ -289,51 +279,46 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const client = ensureSupabaseReady();
-      let authedUser = null;
-
-      if (identifier.includes('@')) {
-        const { data, error } = await client.auth.signInWithPassword({
-          email: identifier.toLowerCase(),
+      const res = await fetch(`${supabaseConfig.url}/functions/v1/auth-v2`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseConfig.key
+        },
+        body: JSON.stringify({
+          action: 'login',
+          identifier,
           password
-        });
-        if (error || !data?.session?.user) {
-          throw new Error(
-            error?.message === 'Invalid login credentials'
-              ? 'Incorrect email or password. Please double-check and try again.'
-              : error?.message || 'Unable to sign in right now.'
-          );
-        }
-        authedUser = data.session.user;
-      } else {
-        const res = await fetch(`${supabaseConfig.url}/functions/v1/auth-v2`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: supabaseConfig.key
-          },
-          body: JSON.stringify({
-            action: 'login',
-            identifier,
-            password
-          })
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok || !payload?.session?.access_token) {
-          throw new Error(payload?.message || 'Incorrect username or password.');
-        }
+        })
+      });
 
-        const { data: sessData, error: sessErr } = await client.auth.setSession({
-          access_token: payload.session.access_token,
-          refresh_token: payload.session.refresh_token
+      const payload = await res.json().catch(() => ({}));
+      if (res.status === 403 && payload?.blocked) {
+        renderAccessBlockedScreen({
+          blocked: true,
+          kind: payload.kind,
+          reason: String(payload.message || '').replace(/^Account Suspended:\s*|^Access Permanently Restricted:\s*/i, ''),
+          suspended_until: payload.suspended_until || null
         });
-        if (sessErr || !sessData?.session?.user) {
-          throw new Error(sessErr?.message || 'Could not establish session.');
-        }
-        authedUser = sessData.session.user;
+        return;
       }
 
-      await syncUserProfile(authedUser);
-      window.location.replace('feed.html');
+      if (!res.ok || !payload?.session?.access_token) {
+        throw new Error(payload?.message || 'Incorrect email/username or password.');
+      }
+
+      const { data: sessData, error: sessErr } = await client.auth.setSession({
+        access_token: payload.session.access_token,
+        refresh_token: payload.session.refresh_token
+      });
+      if (sessErr || !sessData?.session?.user) {
+        throw new Error(sessErr?.message || 'Could not establish session.');
+      }
+
+      const synced = await syncUserProfile(sessData.session.user);
+      if (synced) {
+        window.location.replace('feed.html');
+      }
     } catch (err) {
       hidePotatoLoader(0);
       showError(err.message || 'Unable to sign in right now.');
@@ -341,4 +326,35 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (submitLabel) submitLabel.textContent = 'Sign in to Baksho';
     }
   });
+
+  // Async session & recovery URL check (runs after UI handlers are already active!)
+  (async () => {
+    const redirected = await redirectIfAuthenticated();
+    if (redirected) return;
+
+    if (supabaseClient) {
+      supabaseClient.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          openRecoveryResetDialog();
+        }
+      });
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlTokenHash = urlParams.get('token_hash');
+      if (urlTokenHash && (urlParams.get('type') === 'recovery' || urlParams.get('recovery') === '1')) {
+        const { error } = await supabaseClient.auth.verifyOtp({
+          token_hash: urlTokenHash,
+          type: 'recovery'
+        });
+        if (!error) {
+          openRecoveryResetDialog();
+        }
+      } else if (typeof isPasswordRecoveryUrl === 'function' && isPasswordRecoveryUrl()) {
+        const { data } = await supabaseClient.auth.getSession();
+        if (data?.session) {
+          openRecoveryResetDialog();
+        }
+      }
+    }
+  })();
 });

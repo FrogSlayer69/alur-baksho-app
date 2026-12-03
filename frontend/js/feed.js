@@ -2,6 +2,136 @@
 
 const DEFAULT_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
+const BOX_ENVIRONMENTS = [
+  { key: 'regular', emoji: '🥔', label: 'Regular (Adda)', roles: [] },
+  {
+    key: 'versity',
+    emoji: '🎓',
+    label: 'University / Versity',
+    roles: ['VC', 'Dean', 'Head Sir', 'Professor', 'Lecturer', 'Teacher', 'TA', 'CR', 'ACR', 'PR', 'Senior', 'Junior', 'Fresher', 'Student', 'Lab Rep', 'Alumni']
+  },
+  {
+    key: 'college',
+    emoji: '🏫',
+    label: 'College',
+    roles: ['Principal', 'Head Sir', 'Lecturer', 'Teacher', 'Captain', 'CR', 'PR', '1st Year', '2nd Year', 'Science', 'Commerce', 'Arts', 'Student']
+  },
+  {
+    key: 'school',
+    emoji: '🎒',
+    label: 'School',
+    roles: ['Head Sir', 'Class Teacher', 'Teacher', 'Class Captain', 'Monitor', 'Prefect', 'Backbencher', 'Topper', 'Student', 'Batch Rep']
+  },
+  {
+    key: 'bd_office',
+    emoji: '🏢',
+    label: 'Bangladesh Office',
+    roles: ['MD', 'CEO', 'Director', 'GM', 'AGM', 'Boss', 'Manager', 'HR', 'Team Lead', 'Senior Executive', 'Executive', 'Colleague', 'Developer', 'Designer', 'Accountant', 'Intern']
+  },
+  {
+    key: 'family',
+    emoji: '🏡',
+    label: 'Family',
+    roles: ['Dadu', 'Dadi', 'Nanu', 'Nani', 'Dad (Abbu)', 'Mom (Ammu)', 'Boro Bhai', 'Boro Apu', 'Brother', 'Sister', 'Cousin', 'Chacha', 'Chachi', 'Mama', 'Mami', 'Khala', 'Khalu', 'Fupu', 'Bhabi', 'Dulabhai']
+  },
+  {
+    key: 'gaming',
+    emoji: '🎮',
+    label: 'Gaming Squad',
+    roles: ['IGL', 'Sniper', 'Assaulter', 'Support', 'Entry Fragger', 'Carry', 'Tank', 'Healer', 'Coach', 'Streamer', 'Noob', 'MVP']
+  },
+  {
+    key: 'shop',
+    emoji: '🏪',
+    label: 'Shop / Dokan',
+    roles: ['Owner (Mohajon)', 'Manager', 'Cashier', 'Salesman', 'Supplier', 'Delivery Hero', 'Regular Customer', 'VIP Customer']
+  },
+  {
+    key: 'mess_hostel',
+    emoji: '🛏️',
+    label: 'Mess / Hostel',
+    roles: ['Mess Manager', 'Bazar Officer', 'Roommate', 'Chef / Khala', 'Night Owl', 'Accountant', 'Senior Bhai', 'Border']
+  },
+  {
+    key: 'cricket_football',
+    emoji: '⚽',
+    label: 'Sports Club',
+    roles: ['Captain', 'Vice Captain', 'Coach', 'Striker', 'Midfielder', 'Defender', 'Goalkeeper', 'All-Rounder', 'Batsman', 'Pace Bowler', 'Spinner', 'Wicketkeeper']
+  },
+  {
+    key: 'music_band',
+    emoji: '🎸',
+    label: 'Music / Band',
+    roles: ['Lead Vocal', 'Lead Guitarist', 'Rhythm Guitarist', 'Bassist', 'Drummer', 'Keyboardist', 'Producer', 'Lyricist', 'Sound Engineer', 'Manager']
+  },
+  {
+    key: 'tech_startup',
+    emoji: '💻',
+    label: 'Tech / Startup',
+    roles: ['Founder', 'CTO', 'Product Manager', 'Tech Lead', 'Frontend Dev', 'Backend Dev', 'Fullstack', 'DevOps', 'QA / Pentester', 'UI/UX Designer', 'AI Engineer']
+  },
+  {
+    key: 'study_coaching',
+    emoji: '📚',
+    label: 'Coaching / Batch',
+    roles: ['Mentor', 'Bhaiya / Tutor', 'Coordinator', 'Note Dropper', 'Exam Topper', 'Examinee', 'Admission Fighter']
+  },
+  {
+    key: 'anime_movie',
+    emoji: '🎬',
+    label: 'Anime & Movies',
+    roles: ['Sensei', 'Hokage', 'Nakama', 'Cinephile', 'Critic', 'Manga Reader', 'Spoiler Guard', 'Binge Watcher']
+  },
+  {
+    key: 'foodies',
+    emoji: '🍛',
+    label: 'Foodies / Kacchi Crew',
+    roles: ['Head Chef', 'Kacchi Lover', 'Alu Critic', 'Chai Connoisseur', 'Sponsor', 'Street Food Scout', 'Dessert Hunter']
+  },
+  {
+    key: 'travel_tour',
+    emoji: '🧳',
+    label: 'Tour / Travel',
+    roles: ['Tour Leader', 'Treasurer', 'Navigator', 'Photographer', 'Playlist DJ', 'Snack Keeper', 'Backpacker']
+  },
+  {
+    key: 'freelance_agency',
+    emoji: '🚀',
+    label: 'Freelance / Agency',
+    roles: ['Agency Lead', 'Project Manager', 'Video Editor', 'Motion Designer', 'Copywriter', 'SEO Specialist', 'Client Manager', 'Freelancer']
+  },
+  {
+    key: 'neighborhood',
+    emoji: '🏘️',
+    label: 'Area / Para',
+    roles: ['Elder Bhai', 'Committee Lead', 'Rooftop Host', 'Cha-Stall Regular', 'Neighbor', 'Event Organizer']
+  },
+  {
+    key: 'wedding_event',
+    emoji: '🎊',
+    label: 'Biye / Event',
+    roles: ['Bride Side', 'Groom Side', 'Event Planner', 'Stage Crew', 'Photographer', 'Dance Squad', 'VIP Guest']
+  },
+  {
+    key: 'gym_fitness',
+    emoji: '🏋️',
+    label: 'Gym / Fitness',
+    roles: ['Coach / Trainer', 'Powerlifter', 'Calisthenics', 'Spotter', 'Cardio Runner', 'Bulk Season', 'Beginner']
+  }
+];
+
+function getBoxEnvironment(envKey) {
+  return BOX_ENVIRONMENTS.find((e) => e.key === envKey) || BOX_ENVIRONMENTS[0];
+}
+
+const GENTLE_REMINDER_QUOTES = [
+  'Small moments are still worth remembering.',
+  'Even a quiet afternoon tea with friends becomes a golden memory.',
+  'Cook slowly, laugh loudly, and keep your favorite people close.',
+  'Not every thought needs to be loud — some belong only in your Baksho.',
+  'Good stories, warm potatoes, and honest company never go out of season.'
+];
+
 document.addEventListener('DOMContentLoaded', async () => {
   wireLogoutButtons();
 
@@ -51,6 +181,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   let editRemoveCurrentImage = false;
   let profileModalTargetUserId = null;
   let crispsController = null;
+  let alurDomController = null;
+  let modNoticeChannel = null;
+  let activeModNoticeId = null;
+  let managingMemberTarget = null; // { userId, username, role, custom_role }
+  let lightboxCurrentPost = null;
+  let lightboxZoomed = false;
+  let boxAdminPendingApprovals = [];
+
+  let homeDraftFile = null;
+  let homeImageFocus = { x: 50, y: 50, zoom: 1 };
+  let boxDraftFile = null;
+  let boxImageFocus = { x: 50, y: 50, zoom: 1 };
+  let editDraftFile = null;
+  let editImageFocus = { x: 50, y: 50, zoom: 1 };
+  let profileDraftFile = null;
 
   let homePreviewObjectUrl = null;
   let boxPreviewObjectUrl = null;
@@ -124,6 +269,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (settingsCompactCookToggle) {
     settingsCompactCookToggle.checked = compactCookEnabled;
   }
+  const settingsReadReceiptsToggle = document.getElementById('settings-read-receipts-toggle');
+  if (settingsReadReceiptsToggle) {
+    settingsReadReceiptsToggle.checked = currentUser.readReceiptsEnabled !== false;
+  }
+
+  // Left Sidebar "A GENTLE REMINDER" Quote Rotation + Smart Height/Zoom Fit Check
+  const sidebarEl = document.getElementById('app-sidebar');
+  const sidebarQuoteWrap = document.getElementById('sidebar-quote-wrap');
+  const sidebarQuoteText = document.getElementById('sidebar-quote-text');
+  if (sidebarQuoteText) {
+    const qIdx = Math.floor((Date.now() / 60000) % GENTLE_REMINDER_QUOTES.length);
+    sidebarQuoteText.textContent = GENTLE_REMINDER_QUOTES[qIdx];
+  }
+
+  function syncSidebarQuoteFit() {
+    if (!sidebarEl || !sidebarQuoteWrap) return;
+    if (window.matchMedia('(max-width: 820px), (max-height: 750px)').matches) {
+      sidebarQuoteWrap.classList.add('is-cramped');
+      return;
+    }
+    sidebarQuoteWrap.classList.remove('is-cramped');
+    const bottomBlock = document.getElementById('sidebar-bottom-block');
+    const cookBtn = document.getElementById('sidebar-cook-btn');
+    if (bottomBlock && cookBtn) {
+      const availableGap = bottomBlock.getBoundingClientRect().top - cookBtn.getBoundingClientRect().bottom;
+      const quoteHeight = sidebarQuoteWrap.offsetHeight || 120;
+      if (sidebarEl.scrollHeight > sidebarEl.clientHeight + 2 || availableGap < quoteHeight - 10) {
+        sidebarQuoteWrap.classList.add('is-cramped');
+      }
+    }
+  }
+  window.addEventListener('resize', syncSidebarQuoteFit);
+  window.visualViewport?.addEventListener('resize', syncSidebarQuoteFit);
+  requestAnimationFrame(syncSidebarQuoteFit);
 
   const MAX_BOXES_PER_USER = 10;
   const RECENT_CHEFS_KEY = `ab_v2_recent_chefs_${currentUser.id}`;
@@ -329,12 +508,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // they load on-demand only when the user clicks into a specific Box.
     const [profilesRes, boxesRes, membersRes, recentRes, savedRes, notifRes, invitesRes] = await Promise.all([
       client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at'),
-      client.from('v2_boxes').select('id, name, description, accent_emoji, created_by, created_at').order('created_at', { ascending: false }),
-      client.from('v2_box_members').select('box_id, user_id, role, joined_at'),
+      client.from('v2_boxes').select('id, name, description, accent_emoji, environment, require_admin_approval, show_join_leave_msgs, created_by, created_at').order('created_at', { ascending: false }),
+      client.from('v2_box_members').select('box_id, user_id, role, custom_role, joined_at'),
       client.from('v2_recent_boxes').select('box_id, visited_at').eq('user_id', currentUser.id).order('visited_at', { ascending: false }).limit(12),
       client.from('v2_saved_posts').select('post_id').eq('user_id', currentUser.id),
       client.from('v2_notifications').select('id, recipient_id, actor_id, type, subtype, post_id, box_id, invite_id, summary, is_read, created_at').eq('recipient_id', currentUser.id).order('created_at', { ascending: false }).limit(50),
-      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
+      client.from('v2_box_invites').select('id, box_id, inviter_id, invitee_id, status, awaiting_admin_approval, created_at').eq('invitee_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false })
     ]);
 
     allProfilesById = new Map();
@@ -347,6 +526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       box_id: m.box_id,
       user_id: m.user_id,
       role: m.role,
+      custom_role: m.custom_role || null,
       joined_at: m.joined_at,
       profile: allProfilesById.get(m.user_id) || null
     }));
@@ -386,7 +566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const [postsRes, reactionsRes, commentsRes, commentLikesRes, profilesRes] = await Promise.all([
       client
         .from('v2_posts')
-        .select('id, user_id, box_id, content, image_url, custom_emojis, created_at, updated_at')
+        .select('id, user_id, box_id, content, image_url, protect_media, image_focus, custom_emojis, created_at, updated_at')
         .order('created_at', { ascending: false })
         .limit(150),
       client.from('v2_post_reactions').select('post_id, user_id, emoji'),
@@ -449,6 +629,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         box_id: row.box_id,
         content: row.content,
         image_url: row.image_url || null,
+        protect_media: Boolean(row.protect_media),
+        image_focus: row.image_focus && typeof row.image_focus === 'object' ? row.image_focus : { x: 50, y: 50, zoom: 1 },
         custom_emojis: Array.isArray(row.custom_emojis) ? row.custom_emojis : [],
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -739,26 +921,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const commentById = new Map(comments.map((c) => [c.id, c]));
     const topLevel = [];
-    const repliesMap = new Map();
+    const childrenByParentId = new Map();
+    const descendantCountByRoot = new Map();
 
-    // Group replies under their root top-level parent so nested replies never get lost
+    const findRootId = (c) => {
+      let curr = c;
+      let guard = 0;
+      while (curr?.parent_comment_id && commentById.has(curr.parent_comment_id) && guard < 16) {
+        curr = commentById.get(curr.parent_comment_id);
+        guard++;
+      }
+      return curr ? curr.id : c.id;
+    };
+
     comments.forEach((c) => {
       if (!c.parent_comment_id || !commentById.has(c.parent_comment_id)) {
         topLevel.push(c);
       } else {
-        let rootParent = commentById.get(c.parent_comment_id);
-        let guard = 0;
-        while (rootParent?.parent_comment_id && commentById.has(rootParent.parent_comment_id) && guard < 10) {
-          rootParent = commentById.get(rootParent.parent_comment_id);
-          guard++;
-        }
-        const rootId = rootParent ? rootParent.id : c.parent_comment_id;
-        if (!repliesMap.has(rootId)) repliesMap.set(rootId, []);
-        repliesMap.get(rootId).push(c);
+        const pid = c.parent_comment_id;
+        if (!childrenByParentId.has(pid)) childrenByParentId.set(pid, []);
+        childrenByParentId.get(pid).push(c);
+        const rootId = findRootId(c);
+        descendantCountByRoot.set(rootId, (descendantCountByRoot.get(rootId) || 0) + 1);
       }
     });
 
-    const renderSingleCommentRow = (c, rootId) => {
+    const maxVisualDepth = window.matchMedia('(max-width: 640px)').matches ? 3 : 4;
+
+    const renderSingleCommentNode = (c, rootId, depth = 0) => {
       const isAnon = Boolean(c.is_anonymous);
       const authorAttr = !isAnon && c.public_user_id ? `data-user-card="${escapeHtml(c.public_user_id)}"` : '';
       const clickableCls = !isAnon && c.public_user_id ? 'clickable-user' : '';
@@ -768,10 +958,33 @@ document.addEventListener('DOMContentLoaded', async () => {
         : `<div class="${clickableCls}" ${authorAttr}>${renderAvatarMarkup(c.author_username, c.author_avatar, 'comment-avatar', c.public_user_id)}</div>`;
 
       const isReplyingHere =
-        activeReplyTarget && activeReplyTarget.postId === post.id && activeReplyTarget.commentId === rootId && activeReplyTarget.triggerId === c.id;
+        activeReplyTarget &&
+        activeReplyTarget.postId === post.id &&
+        activeReplyTarget.triggerId === c.id;
+
+      const parentObj = c.parent_comment_id ? commentById.get(c.parent_comment_id) : null;
+      const deepReplyPrefix =
+        depth > maxVisualDepth && parentObj
+          ? `<span class="reply-to-tag">@${escapeHtml(parentObj.author_username)}</span> `
+          : '';
+
+      const directChildren = childrenByParentId.get(c.id) || [];
+      let childMarkup = '';
+      if (depth >= 1 && directChildren.length > 0) {
+        const nextDepth = depth + 1;
+        const nestClass =
+          nextDepth <= maxVisualDepth
+            ? `comment-replies-nest depth-${Math.min(4, nextDepth)}`
+            : 'comment-replies-nest-flat';
+        childMarkup = `
+          <div class="${nestClass}" style="display:grid;gap:8px;margin-top:6px;">
+            ${directChildren.map((ch) => renderSingleCommentNode(ch, rootId, nextDepth)).join('')}
+          </div>
+        `;
+      }
 
       return `
-        <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
+        <div class="comment-item" data-comment-id="${escapeHtml(c.id)}" data-comment-depth="${depth}">
           <div class="comment-row">
             ${avatarHtml}
             <div class="comment-body-wrap">
@@ -781,7 +994,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${isAnon ? '<span class="anon-tag">ANON</span>' : ''}
                   <span class="comment-time">${escapeHtml(calculateTimeDifference(c.created_at))}</span>
                 </div>
-                <div class="comment-text md-rich-body">${formatRichText(c.content)}</div>
+                <div class="comment-text md-rich-body">${deepReplyPrefix}${formatRichText(c.content)}</div>
               </div>
               <div class="comment-underbar">
                 <button type="button" class="comment-link-btn comment-like-btn ${c.likedByMe ? 'liked' : ''}" data-like-comment="${escapeHtml(c.id)}">
@@ -800,9 +1013,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
           ${
             isReplyingHere
-              ? buildCommentComposerMarkup(post.id, rootId, `Reply to ${c.author_username}...`, true)
+              ? buildCommentComposerMarkup(post.id, c.id, `Reply to ${c.author_username}...`, true, rootId)
               : ''
           }
+          ${childMarkup}
         </div>
       `;
     };
@@ -812,13 +1026,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     let visibleTopLevel = topLevel;
     if (!showAllTopLevel) {
       const hasEngagement = topLevel.some(
-        (c) => (c.likeCount || 0) > 0 || (repliesMap.get(c.id)?.length || 0) > 0
+        (c) => (c.likeCount || 0) > 0 || (descendantCountByRoot.get(c.id) || 0) > 0
       );
       if (hasEngagement) {
         const picked = [...topLevel]
           .sort((a, b) => {
-            const scoreA = (a.likeCount || 0) * 3 + (repliesMap.get(a.id)?.length || 0);
-            const scoreB = (b.likeCount || 0) * 3 + (repliesMap.get(b.id)?.length || 0);
+            const scoreA = (a.likeCount || 0) * 3 + (descendantCountByRoot.get(a.id) || 0);
+            const scoreB = (b.likeCount || 0) * 3 + (descendantCountByRoot.get(b.id) || 0);
             if (scoreB !== scoreA) return scoreB - scoreA;
             return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
           })
@@ -846,9 +1060,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="comments-list">
         ${visibleTopLevel
           .map((root) => {
-            const replies = repliesMap.get(root.id) || [];
+            const directReplies = childrenByParentId.get(root.id) || [];
+            const replyCount = descendantCountByRoot.get(root.id) || 0;
             const isExpanded = expandedCommentThreads.has(root.id);
-            const replyCount = replies.length;
 
             let repliesSection = '';
             if (replyCount > 0) {
@@ -862,7 +1076,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </button>
                 ${
                   isExpanded
-                    ? `<div class="replies-container">${replies.map((rep) => renderSingleCommentRow(rep, root.id)).join('')}</div>`
+                    ? `<div class="replies-container">${directReplies.map((rep) => renderSingleCommentNode(rep, root.id, 1)).join('')}</div>`
                     : ''
                 }
               `;
@@ -870,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             return `
               <div class="comment-thread">
-                ${renderSingleCommentRow(root, root.id)}
+                ${renderSingleCommentNode(root, root.id, 0)}
                 ${repliesSection}
               </div>
             `;
@@ -882,11 +1096,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // #9 Hidden Anonymous Commenting Drawer inside comment composer
-  function buildCommentComposerMarkup(postId, parentCommentId = '', placeholder = 'Write a comment...', isInlineReply = false) {
+  function buildCommentComposerMarkup(postId, parentCommentId = '', placeholder = 'Write a comment...', isInlineReply = false, rootCommentId = '') {
     const wrapClass = isInlineReply ? 'comment-composer-wrap inline-reply-wrap' : 'comment-composer-wrap';
     return `
       <div class="${wrapClass}" data-composer-shell>
-        <form class="comment-form" data-comment-form="${escapeHtml(postId)}" data-parent-comment="${escapeHtml(parentCommentId)}">
+        <form class="comment-form" data-comment-form="${escapeHtml(postId)}" data-parent-comment="${escapeHtml(parentCommentId)}" data-root-thread="${escapeHtml(rootCommentId || parentCommentId)}">
           <div class="comment-input-shell">
             <input type="text" name="comment" placeholder="${escapeHtml(placeholder)}" maxlength="1000" autocomplete="off" required>
             <input type="checkbox" name="is_anonymous" class="visually-hidden" data-anon-checkbox>
@@ -959,7 +1173,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         ${
           post.image_url
-            ? `<img class="post-image" src="${escapeHtml(post.image_url)}" alt="Photo cooked by ${escapeHtml(post.username)}" loading="lazy">`
+            ? (() => {
+                const fx = Math.min(100, Math.max(0, Number(post.image_focus?.x ?? 50)));
+                const fy = Math.min(100, Math.max(0, Number(post.image_focus?.y ?? 50)));
+                const protCls = post.protect_media ? 'is-protected' : '';
+                return `
+                  <div class="post-image-wrap ${protCls}" data-open-lightbox="${escapeHtml(post.id)}" title="Click to view full image">
+                    <img class="post-image" src="${escapeHtml(post.image_url)}" style="object-position:${fx}% ${fy}%;" alt="Photo cooked by ${escapeHtml(post.username)}" loading="lazy" draggable="false">
+                    ${post.protect_media ? '<div class="post-protected-shield"></div><span class="post-protected-pill">🛡️ Protected</span>' : ''}
+                  </div>
+                `;
+              })()
             : ''
         }
 
@@ -1092,6 +1316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const onlineCount = allBoxMembers.filter((m) => m.box_id === box.id && isUserActive(m.user_id)).length;
     const unseenCount = unseenChatCountByBox.get(box.id) || 0;
     const myRole = myRoleByBoxId.get(box.id) || 'member';
+    const envMeta = getBoxEnvironment(box.environment);
     return `
       <article class="box-card" data-open-box="${escapeHtml(box.id)}">
         <div class="box-card-top">
@@ -1101,6 +1326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <h3>${escapeHtml(box.name)}</h3>
               ${unseenCount > 0 ? `<span class="unseen-chat-badge" title="${unseenCount} unseen chat messages">${unseenCount} new</span>` : ''}
             </div>
+            <span class="env-genre-pill" style="margin-top:4px;">${escapeHtml(envMeta.emoji)} ${escapeHtml(envMeta.label)}</span>
           </div>
         </div>
         <p>${escapeHtml(box.description || 'Private crew baksho for stories and live group chat.')}</p>
@@ -1125,6 +1351,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         .map((inv) => {
           const box = allBoxesById.get(inv.box_id);
           const boxLabel = box ? `${box.accent_emoji || '🥔'} ${box.name}` : 'a Baksho';
+          if (inv.awaiting_admin_approval) {
+            return `
+              <div class="notif-card">
+                <div class="notif-main">
+                  <div class="notif-text">
+                    <p>Join request sent for <strong>${escapeHtml(boxLabel)}</strong></p>
+                    <span>⏳ Waiting for Box Admin approval</span>
+                  </div>
+                </div>
+                <div class="notif-actions">
+                  <button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-decline-invite="${escapeHtml(inv.id)}">Cancel</button>
+                </div>
+              </div>
+            `;
+          }
           return `
             <div class="notif-card unread">
               <div class="notif-main">
@@ -1206,8 +1447,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('single-box-desc').textContent =
       box.description || 'Private stories & live group chat exclusively for members of this Box.';
 
+    const envMeta = getBoxEnvironment(box.environment);
+    const envPillEl = document.getElementById('single-box-env-pill');
+    if (envPillEl) {
+      envPillEl.textContent = `${envMeta.emoji} ${envMeta.label}`;
+    }
+
+    const leftDropdown = document.getElementById('box-left-dropdown');
+    if (leftDropdown) leftDropdown.hidden = true;
+
     const myRole = myRoleByBoxId.get(boxId) || 'member';
-    document.getElementById('single-box-role').textContent = myRole === 'admin' ? '👑 ADMIN' : 'MEMBER';
+    const myMemberRow = allBoxMembers.find((m) => m.box_id === boxId && m.user_id === currentUser.id);
+    document.getElementById('single-box-role').textContent =
+      myRole === 'admin'
+        ? `👑 ADMIN${myMemberRow?.custom_role ? ` · ${myMemberRow.custom_role}` : ''}`
+        : myMemberRow?.custom_role
+        ? `${myMemberRow.custom_role}`
+        : 'MEMBER';
+
+    syncSingleBoxAdminQuickSettings(box, myRole === 'admin');
+    alurDomController?.watchBox(boxId);
+
     document.getElementById('box-composer-heading').textContent = `Cook a potato in ${box.name}`;
     document.getElementById('box-composer-badge').textContent = `${box.accent_emoji || '🥔'} ${box.name}`;
 
@@ -1462,16 +1722,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Find currentUser's latest sent message in this Box
     let myLatestMsg = null;
     for (let i = boxChatMessages.length - 1; i >= 0; i--) {
-      if (boxChatMessages[i].user_id === currentUser.id) {
+      if (boxChatMessages[i].user_id === currentUser.id && boxChatMessages[i].msg_type !== 'system') {
         myLatestMsg = boxChatMessages[i];
         break;
       }
     }
 
+    const customRoleByUser = new Map();
+    allBoxMembers.forEach((m) => {
+      if (m.box_id === activeBoxId && m.custom_role) {
+        customRoleByUser.set(m.user_id, m.custom_role);
+      }
+    });
+
     container.innerHTML = boxChatMessages
       .map((msg) => {
+        if (msg.msg_type === 'system') {
+          return `<div class="chat-system-msg">${escapeHtml(msg.content)}</div>`;
+        }
+
         const isMine = msg.user_id === currentUser.id;
         const username = msg.profile?.username || allProfilesById.get(msg.user_id)?.username || 'Chef';
+        const senderRoleTag = customRoleByUser.get(msg.user_id);
         const avatarUrl = msg.profile?.avatar_url || allProfilesById.get(msg.user_id)?.avatar_url || null;
         const readersHere = seenReadersByMsgId.get(msg.id) || [];
         const isMyLatest = myLatestMsg && myLatestMsg.id === msg.id;
@@ -1517,7 +1789,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="chat-msg-col">
               <div class="chat-bubble ${mediaOnly ? 'media-only-bubble' : ''}" data-chat-msg-id="${escapeHtml(msg.id)}" data-chat-msg-mine="${isMine ? '1' : '0'}" title="Hold to Bump, Edit, or Delete">
                 ${msg.bumped_from_id ? '<span class="chat-bumped-tag">🚀 Bumped</span>' : ''}
-                <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}</span>
+                <span class="chat-sender" data-user-card="${escapeHtml(msg.user_id)}">${escapeHtml(username)}${senderRoleTag ? ` · ${escapeHtml(senderRoleTag)}` : ''}</span>
                 <div class="chat-bubble-body md-rich-body">${formatRichText(msg.content)}</div>
                 <span class="chat-time">${escapeHtml(calculateTimeDifference(msg.created_at))}${msg.edited_at ? '<span class="chat-edited-tag">(edited)</span>' : ''}</span>
               </div>
@@ -1562,7 +1834,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const [msgRes, readsRes] = await Promise.all([
       client
         .from('v2_box_messages')
-        .select('id, box_id, user_id, content, edited_at, bumped_from_id, created_at')
+        .select('id, box_id, user_id, content, msg_type, edited_at, bumped_from_id, created_at')
         .eq('box_id', boxId)
         .order('created_at', { ascending: true })
         .limit(120),
@@ -1585,6 +1857,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       box_id: row.box_id,
       user_id: row.user_id,
       content: row.content,
+      msg_type: row.msg_type || 'user',
       edited_at: row.edited_at || null,
       bumped_from_id: row.bumped_from_id || null,
       created_at: row.created_at,
@@ -1592,7 +1865,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }));
 
     const initialUnseen = boxChatMessages.filter(
-      (m) => m.user_id !== currentUser.id && new Date(m.created_at).getTime() > myLastReadMs
+      (m) => m.msg_type !== 'system' && m.user_id !== currentUser.id && new Date(m.created_at).getTime() > myLastReadMs
     ).length;
 
     chatBelowFoldUnread = initialUnseen;
@@ -1700,18 +1973,95 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // #16 SINGLE BOX MEMBERS + SINGLE ADMIN ASSIGNMENT (`v2_assign_box_admin`)
+  // #16 SINGLE BOX MEMBERS + ADMIN INVITE APPROVALS + WHATSAPP-STYLE ROLE MODAL
   // =========================================================================
+  function syncSingleBoxAdminQuickSettings(box, isAdmin) {
+    const adminBlock = document.getElementById('box-admin-quick-settings');
+    const approvalBtn = document.getElementById('toggle-box-approval-setting-btn');
+    const joinMsgBtn = document.getElementById('toggle-box-joinmsg-setting-btn');
+    if (!adminBlock || !box) return;
+    adminBlock.hidden = !isAdmin;
+    if (approvalBtn) {
+      approvalBtn.textContent = `🛡️ Invite Approval: ${box.require_admin_approval ? 'ON' : 'OFF'}`;
+    }
+    if (joinMsgBtn) {
+      joinMsgBtn.textContent = `👋 Join/Leave Msgs: ${box.show_join_leave_msgs !== false ? 'ON' : 'OFF'}`;
+    }
+  }
+
+  async function loadAndRenderBoxAdminApprovals(boxId, amIAdmin) {
+    const block = document.getElementById('box-admin-approvals-block');
+    const list = document.getElementById('box-admin-approvals-list');
+    if (!block || !list) return;
+    if (!amIAdmin || !boxId) {
+      block.hidden = true;
+      return;
+    }
+
+    const client = ensureSupabaseReady();
+    const { data: reqs } = await client
+      .from('v2_box_invites')
+      .select('id, box_id, inviter_id, invitee_id, status, awaiting_admin_approval, created_at')
+      .eq('box_id', boxId)
+      .eq('status', 'pending')
+      .eq('awaiting_admin_approval', true)
+      .order('created_at', { ascending: true });
+
+    boxAdminPendingApprovals = reqs || [];
+    if (!boxAdminPendingApprovals.length) {
+      block.hidden = true;
+      list.innerHTML = '';
+      return;
+    }
+
+    block.hidden = false;
+    list.innerHTML = boxAdminPendingApprovals
+      .map((req) => {
+        const invitee = allProfilesById.get(req.invitee_id);
+        const inviter = allProfilesById.get(req.inviter_id);
+        const inviteeName = invitee?.username || 'Chef';
+        const inviterName = inviter?.username || 'Member';
+        return `
+          <div class="member-row">
+            <div class="member-info clickable-user" data-user-card="${escapeHtml(req.invitee_id)}">
+              ${renderAvatarMarkup(inviteeName, invitee?.avatar_url || null, 'comment-avatar', req.invitee_id)}
+              <div>
+                <strong>${escapeHtml(inviteeName)}</strong>
+                <span style="display:block;font-size:11.5px;color:var(--text-muted);">Invited by ${escapeHtml(inviterName)} · awaiting your approval</span>
+              </div>
+            </div>
+            <div class="member-actions">
+              <button type="button" class="button button-dark" style="min-height:32px;padding:0 11px;font-size:11.5px;" data-approve-box-req="${escapeHtml(req.id)}">Approve</button>
+              <button type="button" class="button button-outline" style="min-height:32px;padding:0 11px;font-size:11.5px;" data-reject-box-req="${escapeHtml(req.id)}">Decline</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderSingleBoxMembers() {
     const listEl = document.getElementById('box-members-list');
     if (!listEl || !activeBoxId) return;
 
+    const box = allBoxesById.get(activeBoxId);
     const members = allBoxMembers
       .filter((m) => m.box_id === activeBoxId)
       .sort((a, b) => (a.role === 'admin' ? -1 : b.role === 'admin' ? 1 : 0));
 
     const amIAdmin = myRoleByBoxId.get(activeBoxId) === 'admin';
-    document.getElementById('single-box-role').textContent = amIAdmin ? '👑 ADMIN' : 'MEMBER';
+    const myMemberRow = members.find((m) => m.user_id === currentUser.id);
+    document.getElementById('single-box-role').textContent = amIAdmin
+      ? `👑 ADMIN${myMemberRow?.custom_role ? ` · ${myMemberRow.custom_role}` : ''}`
+      : myMemberRow?.custom_role || 'MEMBER';
+
+    const crewHeading = document.getElementById('box-crew-heading');
+    if (crewHeading) {
+      const envMeta = getBoxEnvironment(box?.environment);
+      crewHeading.textContent = `Box Crew (${members.length} · ${envMeta.emoji} ${envMeta.label})`;
+    }
+
+    loadAndRenderBoxAdminApprovals(activeBoxId, amIAdmin);
 
     listEl.innerHTML = members
       .map((m) => {
@@ -1719,6 +2069,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const avatarUrl = m.profile?.avatar_url || null;
         const isTargetAdmin = m.role === 'admin';
         const activeNow = isUserActive(m.user_id);
+        const canOpenRoleMenu = amIAdmin && (box?.environment !== 'regular' || !isTargetAdmin);
 
         return `
           <div class="member-row">
@@ -1727,6 +2078,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <strong>${escapeHtml(username)}</strong>
+                  ${m.custom_role ? `<span class="custom-role-badge">${escapeHtml(m.custom_role)}</span>` : ''}
                   ${activeNow ? `<span class="presence-status-pill online" style="padding:2px 7px;font-size:10px;"><span class="presence-inline-dot"></span>Active</span>` : ''}
                 </div>
                 <span style="display:block;font-size:11.5px;color:var(--text-muted);">
@@ -1742,8 +2094,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               }
               <span class="role-pill">${isTargetAdmin ? '👑 ADMIN' : 'MEMBER'}</span>
               ${
-                amIAdmin && !isTargetAdmin
-                  ? `<button type="button" class="post-action" data-make-admin="${escapeHtml(m.user_id)}" data-member-name="${escapeHtml(username)}">Make Admin</button>`
+                canOpenRoleMenu
+                  ? `<button type="button" class="member-dots-btn" data-open-member-manage="${escapeHtml(m.user_id)}" title="Manage ${escapeHtml(username)} role &amp; options" aria-label="Member options">⋮</button>`
                   : ''
               }
             </div>
@@ -1754,7 +2106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // #16 FLOATING BLURRED PROFILE CARD (RIZZ + DISCORD-STYLE MUTUALS + INVITE)
+  // #16 FLOATING BLURRED PROFILE CARD (RIZZ + LIVE MUTUAL CHEFS & BOXES + INVITE)
   // =========================================================================
   async function openUserProfileCard(targetUserId) {
     if (!targetUserId) return;
@@ -1764,18 +2116,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     profileModalTargetUserId = targetUserId;
     const client = ensureSupabaseReady();
 
-    const { data: profile, error } = await client
-      .from('v2_profiles')
-      .select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
-      .eq('id', targetUserId)
-      .maybeSingle();
+    // Fetch fresh profile + live Box memberships so Mutual Chefs & Boxes are never stale!
+    const [profileRes, freshMembersRes, freshBoxesRes, allProfsRes] = await Promise.all([
+      client
+        .from('v2_profiles')
+        .select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
+        .eq('id', targetUserId)
+        .maybeSingle(),
+      client.from('v2_box_members').select('box_id, user_id, role, custom_role, joined_at'),
+      client.from('v2_boxes').select('id, name, description, accent_emoji, environment, require_admin_approval, show_join_leave_msgs, created_by, created_at'),
+      client.from('v2_profiles').select('id, username, avatar_url, rizz, read_receipts_enabled, last_seen_at, created_at')
+    ]);
 
-    if (error || !profile) {
+    const profile = profileRes.data;
+    if (profileRes.error || !profile) {
       showToast('Could not load chef profile.');
       return;
     }
 
+    if (allProfsRes.data) {
+      allProfsRes.data.forEach((p) => allProfilesById.set(p.id, p));
+    }
     allProfilesById.set(profile.id, profile);
+
+    if (freshBoxesRes.data) {
+      allBoxesById = new Map();
+      freshBoxesRes.data.forEach((b) => allBoxesById.set(b.id, b));
+    }
+
+    if (freshMembersRes.data) {
+      allBoxMembers = freshMembersRes.data.map((m) => ({
+        box_id: m.box_id,
+        user_id: m.user_id,
+        role: m.role,
+        custom_role: m.custom_role || null,
+        joined_at: m.joined_at,
+        profile: allProfilesById.get(m.user_id) || null
+      }));
+      myBoxIds = new Set();
+      myRoleByBoxId = new Map();
+      allBoxMembers.forEach((m) => {
+        if (m.user_id === currentUser.id) {
+          myBoxIds.add(m.box_id);
+          myRoleByBoxId.set(m.box_id, m.role);
+        }
+      });
+      friendUserIds = new Set();
+      allBoxMembers.forEach((m) => {
+        if (myBoxIds.has(m.box_id) && m.user_id !== currentUser.id) {
+          friendUserIds.add(m.user_id);
+        }
+      });
+    }
+
     if (profile.id !== currentUser.id) {
       recordRecentChefId(profile.id);
     }
@@ -1833,7 +2226,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
 
-      // Compute Mutual Friends (Box-mates in common) + Mutual Boxes (#16 Discord-style max 3 shown + "+N more mutual")
+      // Compute Mutual Chefs (Box-mates in common) + Mutual Boxes
       const targetBoxIds = new Set(
         allBoxMembers.filter((m) => m.user_id === targetUserId).map((m) => m.box_id)
       );
@@ -1851,29 +2244,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         .map((bId) => allBoxesById.get(bId))
         .filter(Boolean);
 
-      const mutualFriendEntries = Array.from(targetFriendProfiles.values()).map((p) => ({
-        icon: '👤',
-        label: p.username
-      }));
       const mutualBoxEntries = sharedBoxes.map((b) => ({
+        kind: 'box',
+        id: b.id,
         icon: b.accent_emoji || '🥔',
         label: b.name
       }));
+      const mutualChefEntries = Array.from(targetFriendProfiles.values()).map((p) => ({
+        kind: 'chef',
+        id: p.id,
+        icon: '👨‍🍳',
+        label: p.username
+      }));
 
-      // Prioritize mutual friends first, then shared boxes
-      const combinedMutuals = [...mutualFriendEntries, ...mutualBoxEntries];
-      mutualLabel.textContent = `MUTUAL FRIENDS & BOXES (${combinedMutuals.length})`;
+      // Show shared Boxes & mutual Chefs together
+      const combinedMutuals = [...mutualBoxEntries, ...mutualChefEntries];
+      mutualLabel.textContent = `MUTUAL CHEFS & BOXES (${combinedMutuals.length})`;
 
       if (combinedMutuals.length === 0) {
-        mutualList.innerHTML = `<span style="font-size:12px;color:var(--text-faint);">No mutual friends or boxes yet — invite them below!</span>`;
+        mutualList.innerHTML = `<span style="font-size:12px;color:var(--text-faint);">No mutual chefs or boxes yet — invite them below!</span>`;
       } else {
-        const shown = combinedMutuals.slice(0, 3);
-        const hiddenCount = combinedMutuals.length - 3;
+        const shown = combinedMutuals.slice(0, 4);
+        const hiddenCount = combinedMutuals.length - 4;
         mutualList.innerHTML =
           shown
-            .map(
-              (item) => `<span class="mutual-pill"><span>${escapeHtml(item.icon)}</span><span>${escapeHtml(item.label)}</span></span>`
-            )
+            .map((item) => {
+              const actionAttr =
+                item.kind === 'box'
+                  ? `data-open-box="${escapeHtml(item.id)}" title="Open ${escapeHtml(item.label)}"`
+                  : `data-user-card="${escapeHtml(item.id)}" title="View ${escapeHtml(item.label)}"`;
+              return `<button type="button" class="mutual-pill clickable-user" style="cursor:pointer;" ${actionAttr}><span>${escapeHtml(item.icon)}</span><span>${escapeHtml(item.label)}</span></button>`;
+            })
             .join('') +
           (hiddenCount > 0
             ? `<span class="mutual-pill mutual-more-pill">+${hiddenCount} more mutual</span>`
@@ -1905,7 +2306,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // INVITE USER TO BOX & RESPOND TO INVITES
+  // INVITE USER TO BOX & RESPOND TO INVITES (WITH OPTIONAL ADMIN APPROVAL)
   // =========================================================================
   async function sendBoxInvite(targetUserId, targetUsername, boxId) {
     if (!targetUserId || !boxId) {
@@ -1930,7 +2331,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           box_id: boxId,
           inviter_id: currentUser.id,
           invitee_id: targetUserId,
-          status: 'pending'
+          status: 'pending',
+          awaiting_admin_approval: false
         },
         { onConflict: 'box_id,invitee_id' }
       )
@@ -1958,9 +2360,47 @@ document.addEventListener('DOMContentLoaded', async () => {
     const client = ensureSupabaseReady();
 
     if (accept) {
+      const box = allBoxesById.get(boxId);
+      const boxAdminRow = allBoxMembers.find((m) => m.box_id === boxId && m.role === 'admin');
+      const isInviterAdmin = boxAdminRow && boxAdminRow.user_id === inviterId;
+
+      if (box?.require_admin_approval && !isInviterAdmin) {
+        const { error: reqErr } = await client
+          .from('v2_box_invites')
+          .update({ awaiting_admin_approval: true })
+          .eq('id', inviteId);
+
+        if (reqErr) {
+          showToast(reqErr.message || 'Could not submit join request.');
+          return;
+        }
+
+        await client
+          .from('v2_notifications')
+          .update({ is_read: true })
+          .eq('invite_id', inviteId)
+          .eq('recipient_id', currentUser.id);
+
+        if (boxAdminRow && boxAdminRow.user_id !== currentUser.id) {
+          await client.from('v2_notifications').insert({
+            recipient_id: boxAdminRow.user_id,
+            actor_id: currentUser.id,
+            type: 'box_admin',
+            box_id: boxId,
+            summary: `🛡️ ${currentUser.username} accepted an invite to "${box.name}" and is waiting for your Admin approval.`
+          });
+        }
+
+        await loadSocialGraphAndNotifications();
+        if (activeMainView === 'notifications') renderNotificationsView();
+        if (activeMainView === 'boxes') renderBoxesHub();
+        showToast('⏳ Join request sent to Box Admin for approval!');
+        return;
+      }
+
       const { error: updErr } = await client
         .from('v2_box_invites')
-        .update({ status: 'accepted' })
+        .update({ status: 'accepted', awaiting_admin_approval: false })
         .eq('id', inviteId);
 
       if (updErr) {
@@ -1983,7 +2423,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         .eq('invite_id', inviteId)
         .eq('recipient_id', currentUser.id);
 
-      const box = allBoxesById.get(boxId);
       if (inviterId && inviterId !== currentUser.id) {
         await client.from('v2_notifications').insert({
           recipient_id: inviterId,
@@ -1995,10 +2434,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
+      crispsController?.refresh();
       showToast(`Joined ${box?.name || 'Box'}!`);
       await openSingleBox(boxId, 'stories');
     } else {
-      await client.from('v2_box_invites').update({ status: 'declined' }).eq('id', inviteId);
+      await client.from('v2_box_invites').update({ status: 'declined', awaiting_admin_approval: false }).eq('id', inviteId);
       await client
         .from('v2_notifications')
         .update({ is_read: true })
@@ -2060,7 +2500,57 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast(`🥔🔥 Threw a hot Alu at ${resolvedName}!`);
   }
 
+  function syncChromeNotifBanner(autoAskOnFirstVisit = false) {
+    const banner = document.getElementById('chrome-notif-perm-banner');
+    if (!banner) return;
+    if (!('Notification' in window)) {
+      banner.hidden = true;
+      return;
+    }
+
+    if (Notification.permission === 'granted' || Notification.permission === 'denied') {
+      banner.hidden = true;
+      return;
+    }
+
+    banner.hidden = false;
+    if (autoAskOnFirstVisit) {
+      let askedBefore = false;
+      try {
+        askedBefore = localStorage.getItem('ab_v2_chrome_notif_asked') === '1';
+      } catch (_) {}
+      if (!askedBefore) {
+        try {
+          localStorage.setItem('ab_v2_chrome_notif_asked', '1');
+        } catch (_) {}
+        Notification.requestPermission()
+          .then((perm) => {
+            banner.hidden = perm === 'granted' || perm === 'denied';
+            if (perm === 'granted') {
+              showToast('🔔 Chrome alerts enabled for Alur Baksho!');
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
+  document.getElementById('enable-chrome-notif-btn')?.addEventListener('click', async () => {
+    if (!('Notification' in window)) return;
+    try {
+      localStorage.setItem('ab_v2_chrome_notif_asked', '1');
+      const perm = await Notification.requestPermission();
+      syncChromeNotifBanner(false);
+      if (perm === 'granted') {
+        showToast('🔔 Browser notifications enabled!');
+      } else if (perm === 'denied') {
+        showToast('Notifications blocked in browser settings.');
+      }
+    } catch (_) {}
+  });
+
   function renderNotificationsView() {
+    syncChromeNotifBanner(false);
     const listEl = document.getElementById('notifications-list');
     if (!listEl) return;
 
@@ -2075,11 +2565,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    const pendingInviteIds = new Set(pendingInvites.map((i) => i.id));
+    const pendingInviteById = new Map(pendingInvites.map((i) => [i.id, i]));
 
     listEl.innerHTML = notifications
       .map((n) => {
-        const isPendingBoxInvite = n.type === 'box_invite' && n.invite_id && pendingInviteIds.has(n.invite_id);
+        const pendingObj = n.invite_id ? pendingInviteById.get(n.invite_id) : null;
+        const isPendingBoxInvite = n.type === 'box_invite' && Boolean(pendingObj);
         const iconMap = {
           reaction: '🔥',
           comment: '💬',
@@ -2108,7 +2599,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
             <div class="notif-actions">
               ${
-                isPendingBoxInvite
+                isPendingBoxInvite && pendingObj?.awaiting_admin_approval
+                  ? `<span class="env-genre-pill">⏳ Waiting for Admin</span>`
+                  : isPendingBoxInvite
                   ? `<button type="button" class="button button-dark" style="min-height:34px;padding:0 12px;" data-accept-invite="${escapeHtml(n.invite_id)}" data-invite-box="${escapeHtml(n.box_id || '')}" data-inviter="${escapeHtml(n.actor_id || '')}">Accept</button>
                      <button type="button" class="button button-outline" style="min-height:34px;padding:0 12px;" data-decline-invite="${escapeHtml(n.invite_id)}">Decline</button>`
                   : n.subtype === 'alu_poke' && n.actor_id && friendUserIds.has(n.actor_id)
@@ -2144,52 +2637,114 @@ document.addEventListener('DOMContentLoaded', async () => {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'v2_notifications', filter: `recipient_id=eq.${currentUser.id}` },
-        async () => {
+        async (payload) => {
+          const incomingNotif = payload?.new;
+          if (incomingNotif?.summary && 'Notification' in window && Notification.permission === 'granted') {
+            try {
+              const nativeNotif = new Notification('Alur Baksho 🥔', {
+                body: incomingNotif.summary,
+                tag: `ab-notif-${incomingNotif.id || Date.now()}`
+              });
+              nativeNotif.onclick = () => {
+                window.focus();
+                switchMainView('notifications');
+              };
+            } catch (_) {}
+          }
           await loadSocialGraphAndNotifications();
           if (activeMainView === 'notifications') renderNotificationsView();
           if (activeMainView === 'boxes') renderBoxesHub();
+          if (activeMainView === 'single-box' && activeBoxSubtab === 'members') {
+            renderSingleBoxMembers();
+          }
         }
       )
       .subscribe();
   }
 
   // =========================================================================
-  // COMPOSER & IMAGE PREVIEW BINDINGS (HOME + BOX + EDIT POST)
+  // COMPOSER & IMAGE PREVIEW BINDINGS (HOME + BOX + FOCUS POINT + PHOTO SHIELD)
   // =========================================================================
-  function bindMediaInput(fileInputId, previewBoxId, previewImgId, removeBtnId, statusId, getUrlRef, setUrlRef) {
+  function bindMediaInput(
+    fileInputId,
+    previewBoxId,
+    previewImgId,
+    removeBtnId,
+    focusBtnId,
+    protectCheckId,
+    statusId,
+    getUrlRef,
+    setUrlRef,
+    getDraftFile,
+    setDraftFile,
+    setFocusState
+  ) {
     const fileInput = document.getElementById(fileInputId);
     const previewBox = document.getElementById(previewBoxId);
     const previewImg = document.getElementById(previewImgId);
     const removeBtn = document.getElementById(removeBtnId);
+    const focusBtn = document.getElementById(focusBtnId);
+    const protectCheck = document.getElementById(protectCheckId);
     const statusEl = document.getElementById(statusId);
+
+    function applyPreviewFile(file, focusObj = { x: 50, y: 50, zoom: 1 }) {
+      const prev = getUrlRef();
+      if (prev) URL.revokeObjectURL(prev);
+      const nextUrl = URL.createObjectURL(file);
+      setUrlRef(nextUrl);
+      setDraftFile(file);
+      setFocusState(focusObj || { x: 50, y: 50, zoom: 1 });
+      if (previewImg) {
+        previewImg.src = nextUrl;
+        previewImg.style.objectPosition = `${focusObj?.x ?? 50}% ${focusObj?.y ?? 50}%`;
+      }
+      if (previewBox) previewBox.hidden = false;
+      if (statusEl) statusEl.textContent = file.name;
+    }
 
     function clear() {
       const prev = getUrlRef();
       if (prev) URL.revokeObjectURL(prev);
       setUrlRef(null);
+      setDraftFile(null);
+      setFocusState({ x: 50, y: 50, zoom: 1 });
       if (fileInput) fileInput.value = '';
+      if (protectCheck) protectCheck.checked = false;
       if (previewBox) previewBox.hidden = true;
-      if (previewImg) previewImg.removeAttribute('src');
+      if (previewImg) {
+        previewImg.removeAttribute('src');
+        previewImg.style.objectPosition = '50% 50%';
+      }
       if (statusEl) statusEl.textContent = '';
     }
 
-    fileInput?.addEventListener('change', () => {
-      const file = fileInput.files?.[0];
-      if (!file) {
+    fileInput?.addEventListener('change', async () => {
+      const rawFile = fileInput.files?.[0];
+      if (!rawFile) {
         clear();
         return;
       }
       try {
-        validateImageFile(file);
-        const prev = getUrlRef();
-        if (prev) URL.revokeObjectURL(prev);
-        const nextUrl = URL.createObjectURL(file);
-        setUrlRef(nextUrl);
-        previewImg.src = nextUrl;
-        previewBox.hidden = false;
-        if (statusEl) statusEl.textContent = file.name;
+        validateImageFile(rawFile);
+        if (typeof window.openImageFocusEditor === 'function') {
+          const result = await window.openImageFocusEditor(rawFile, { mode: 'post', forceOpen: false });
+          applyPreviewFile(result.file || rawFile, result.focus);
+        } else {
+          applyPreviewFile(rawFile, { x: 50, y: 50, zoom: 1 });
+        }
       } catch (err) {
         clear();
+        showToast(err.message);
+      }
+    });
+
+    focusBtn?.addEventListener('click', async () => {
+      const currentFile = getDraftFile() || fileInput?.files?.[0];
+      if (!currentFile || typeof window.openImageFocusEditor !== 'function') return;
+      try {
+        const result = await window.openImageFocusEditor(currentFile, { mode: 'post', forceOpen: true });
+        applyPreviewFile(result.file || currentFile, result.focus);
+      } catch (err) {
         showToast(err.message);
       }
     });
@@ -2203,9 +2758,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     'composer-media-preview',
     'composer-preview-img',
     'composer-preview-remove',
+    'composer-preview-focus',
+    'post-protect-media',
     'composer-file-status',
     () => homePreviewObjectUrl,
-    (v) => { homePreviewObjectUrl = v; }
+    (v) => { homePreviewObjectUrl = v; },
+    () => homeDraftFile,
+    (f) => { homeDraftFile = f; },
+    (fc) => { homeImageFocus = fc; }
   );
 
   const clearBoxMedia = bindMediaInput(
@@ -2213,16 +2773,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     'box-media-preview',
     'box-preview-img',
     'box-preview-remove',
+    'box-preview-focus',
+    'box-post-protect-media',
     'box-file-status',
     () => boxPreviewObjectUrl,
-    (v) => { boxPreviewObjectUrl = v; }
+    (v) => { boxPreviewObjectUrl = v; },
+    () => boxDraftFile,
+    (f) => { boxDraftFile = f; },
+    (fc) => { boxImageFocus = fc; }
   );
 
-  // Character counter on Home composer
+  // Character counter on Home composer (4000 Security Gate limit)
   const postContentInput = document.getElementById('post-content');
   const charCounter = document.getElementById('char-counter');
   postContentInput?.addEventListener('input', () => {
-    if (charCounter) charCounter.textContent = `${postContentInput.value.length} / 5000`;
+    if (charCounter) charCounter.textContent = `${postContentInput.value.length} / 4000`;
   });
 
   // Preset emoji buttons
@@ -2253,10 +2818,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const content = postContentInput.value.trim();
     const customEmojis = parseCustomEmojis(document.getElementById('post-custom-emojis').value);
-    const file = document.getElementById('post-image-file')?.files?.[0] || null;
+    const file = homeDraftFile || document.getElementById('post-image-file')?.files?.[0] || null;
+    const protectMedia = Boolean(document.getElementById('post-protect-media')?.checked && file);
 
     if (!content) {
       errEl.textContent = 'Cook a few words before serving your potato!';
+      errEl.hidden = false;
+      return;
+    }
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(content, 4000, 'Post')
+        : null;
+    if (secErr) {
+      errEl.textContent = secErr;
       errEl.hidden = false;
       return;
     }
@@ -2287,15 +2863,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         box_id: null,
         content,
         image_url: imageUrl,
+        protect_media: protectMedia,
+        image_focus: homeImageFocus || { x: 50, y: 50, zoom: 1 },
         custom_emojis: customEmojis
       });
 
       if (error) throw new Error(error.message);
       markClientShieldAction('cook-post');
+      trackBakshoAnalytics?.('post_cook', 'feed.html', currentUser.id);
 
       postContentInput.value = '';
       document.getElementById('post-custom-emojis').value = '';
-      if (charCounter) charCounter.textContent = '0 / 5000';
+      if (charCounter) charCounter.textContent = '0 / 4000';
       clearHomeMedia();
       if (compactCookEnabled) {
         setHomeComposerExpanded(false, false);
@@ -2326,10 +2905,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const content = contentEl.value.trim();
     const customEmojis = parseCustomEmojis(customEl.value);
-    const file = document.getElementById('box-post-image-file')?.files?.[0] || null;
+    const file = boxDraftFile || document.getElementById('box-post-image-file')?.files?.[0] || null;
+    const protectMedia = Boolean(document.getElementById('box-post-protect-media')?.checked && file);
 
     if (!content) {
       errEl.textContent = 'Write something for your Box crew first.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(content, 4000, 'Box story')
+        : null;
+    if (secErr) {
+      errEl.textContent = secErr;
       errEl.hidden = false;
       return;
     }
@@ -2358,11 +2948,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         box_id: activeBoxId,
         content,
         image_url: imageUrl,
+        protect_media: protectMedia,
+        image_focus: boxImageFocus || { x: 50, y: 50, zoom: 1 },
         custom_emojis: customEmojis
       });
 
       if (error) throw new Error(error.message);
       markClientShieldAction('cook-post');
+      trackBakshoAnalytics?.('post_cook', 'feed.html', currentUser.id);
 
       contentEl.value = '';
       customEl.value = '';
@@ -2393,6 +2986,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const text = String(rawText || '').trim();
     if (!text) return false;
 
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(text, 2000, 'Chat message')
+        : null;
+    if (secErr) {
+      showToast(secErr);
+      return false;
+    }
+
     const now = Date.now();
     recentChatSendTimes = recentChatSendTimes.filter((ts) => now - ts < 8000);
     if (recentChatSendTimes.length >= 6) {
@@ -2407,9 +3009,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         box_id: activeBoxId,
         user_id: currentUser.id,
         content: text,
+        msg_type: 'user',
         bumped_from_id: bumpedFromId
       })
-      .select('id, box_id, user_id, content, edited_at, bumped_from_id, created_at')
+      .select('id, box_id, user_id, content, msg_type, edited_at, bumped_from_id, created_at')
       .single();
 
     if (error) {
@@ -2419,6 +3022,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     recentChatSendTimes.push(Date.now());
     chatBelowFoldUnread = 0;
+    trackBakshoAnalytics?.('box_chat', 'feed.html', currentUser.id);
 
     if (data && !boxChatMessages.some((m) => m.id === data.id)) {
       boxChatMessages.push({
@@ -2550,7 +3154,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const msgId = bubbleEl.dataset.chatMsgId;
     const targetMsg = boxChatMessages.find((m) => m.id === msgId);
     const shellEl = bubbleEl.closest('.box-chat-shell');
-    if (!targetMsg || !shellEl) return;
+    if (!targetMsg || targetMsg.msg_type === 'system' || !shellEl) return;
 
     closeChatActionPopover();
     heldActionMsgId = targetMsg.id;
@@ -2830,13 +3434,88 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Create Box Modal (#5 — Max 10 Created Boxes per Chef + Baksho Shield)
+  // Create Box Modal (#5 — Max 10 Created Boxes + 20 Searchable Environments + Approval/Join-Leave Toggles)
   const createBoxDialog = document.getElementById('create-box-dialog');
+  const boxEnvSearchInput = document.getElementById('box-env-search-input');
+  const boxEnvGrid = document.getElementById('box-env-grid');
+  const boxEnvValueInput = document.getElementById('box-environment-value');
+  const boxSelectedEnvLabel = document.getElementById('box-selected-env-label');
+  const boxEnvRolesPreview = document.getElementById('box-env-roles-preview');
+
+  function renderCreateBoxEnvironments(queryText = '') {
+    if (!boxEnvGrid) return;
+    const selectedKey = boxEnvValueInput?.value || 'regular';
+    const q = String(queryText || '').trim().toLowerCase();
+
+    const filtered = BOX_ENVIRONMENTS.filter((env) => {
+      if (!q) return true;
+      return (
+        env.label.toLowerCase().includes(q) ||
+        env.key.toLowerCase().includes(q) ||
+        env.roles.some((r) => r.toLowerCase().includes(q))
+      );
+    });
+
+    if (!filtered.length) {
+      boxEnvGrid.innerHTML = `<div style="grid-column:1/-1;padding:8px;color:var(--text-faint);font-size:11.5px;text-align:center;">No matching genre — try Versity, BD Office, Family, Gaming, School...</div>`;
+    } else {
+      boxEnvGrid.innerHTML = filtered
+        .map(
+          (env) => `
+            <button type="button" class="box-env-option ${env.key === selectedKey ? 'active' : ''}" data-select-box-env="${escapeHtml(env.key)}" role="option" aria-selected="${env.key === selectedKey}">
+              <b>${escapeHtml(env.emoji)}</b>
+              <span>${escapeHtml(env.label)}</span>
+            </button>
+          `
+        )
+        .join('');
+    }
+
+    const activeEnv = getBoxEnvironment(selectedKey);
+    if (boxSelectedEnvLabel) {
+      boxSelectedEnvLabel.textContent = `${activeEnv.emoji} ${activeEnv.label}`;
+    }
+    if (boxEnvRolesPreview) {
+      if (!activeEnv.roles.length) {
+        boxEnvRolesPreview.innerHTML = `Roles: <strong>Admin</strong> &amp; <strong>Member</strong> (Classic Adda mode)`;
+      } else {
+        const previewRoles = activeEnv.roles.slice(0, 8).map(escapeHtml).join(', ');
+        const extra = activeEnv.roles.length > 8 ? ` +${activeEnv.roles.length - 8} more` : '';
+        boxEnvRolesPreview.innerHTML = `Assignable roles: <strong>${previewRoles}${extra}</strong>`;
+      }
+    }
+  }
+
+  boxEnvSearchInput?.addEventListener('input', () => {
+    renderCreateBoxEnvironments(boxEnvSearchInput.value);
+  });
+
+  boxEnvGrid?.addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-select-box-env]');
+    if (!opt) return;
+    const chosenKey = opt.dataset.selectBoxEnv || 'regular';
+    if (boxEnvValueInput) boxEnvValueInput.value = chosenKey;
+    const chosenEnv = getBoxEnvironment(chosenKey);
+    const emojiField = document.getElementById('box-emoji-input');
+    if (emojiField && (!emojiField.value.trim() || BOX_ENVIRONMENTS.some((x) => x.emoji === emojiField.value.trim()))) {
+      emojiField.value = chosenEnv.emoji;
+    }
+    renderCreateBoxEnvironments(boxEnvSearchInput?.value || '');
+  });
+
   function openCreateBoxModal() {
     const createdCount = getMyCreatedBoxesCount();
     const badgeEl = document.getElementById('create-box-limit-badge');
     const errEl = document.getElementById('create-box-error');
     const submitBtn = document.getElementById('create-box-submit-btn');
+
+    if (boxEnvValueInput) boxEnvValueInput.value = 'regular';
+    if (boxEnvSearchInput) boxEnvSearchInput.value = '';
+    const approvalInput = document.getElementById('box-require-approval-input');
+    const joinLeaveInput = document.getElementById('box-join-leave-msgs-input');
+    if (approvalInput) approvalInput.checked = false; // OFF by default
+    if (joinLeaveInput) joinLeaveInput.checked = true; // ON by default
+    renderCreateBoxEnvironments('');
 
     if (badgeEl) {
       badgeEl.textContent = `NEW CREW BAKSHO · ${createdCount} / ${MAX_BOXES_PER_USER} CREATED`;
@@ -2863,6 +3542,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const name = document.getElementById('box-name-input').value.trim();
     const accentEmoji = document.getElementById('box-emoji-input').value.trim() || '🥔';
     const description = document.getElementById('box-desc-input').value.trim();
+    const environment = boxEnvValueInput?.value || 'regular';
+    const requireAdminApproval = Boolean(document.getElementById('box-require-approval-input')?.checked);
+    const showJoinLeaveMsgs = document.getElementById('box-join-leave-msgs-input')?.checked !== false;
     const errEl = document.getElementById('create-box-error');
     const submitBtn = document.getElementById('create-box-submit-btn');
     errEl.hidden = true;
@@ -2876,6 +3558,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (name.length < 2) {
       errEl.textContent = 'Box name must be at least 2 characters.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(`${name} ${description}`, 360, 'Box details')
+        : null;
+    if (secErr) {
+      errEl.textContent = secErr;
       errEl.hidden = false;
       return;
     }
@@ -2900,9 +3592,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           name,
           description,
           accent_emoji: accentEmoji,
+          environment,
+          require_admin_approval: requireAdminApproval,
+          show_join_leave_msgs: showJoinLeaveMsgs,
           created_by: currentUser.id
         })
-        .select('id, name, description, accent_emoji, created_by, created_at')
+        .select('id, name, description, accent_emoji, environment, require_admin_approval, show_join_leave_msgs, created_by, created_at')
         .single();
 
       if (boxErr) throw new Error(boxErr.message);
@@ -2919,6 +3614,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       document.getElementById('create-box-form').reset();
       document.getElementById('box-emoji-input').value = '🥔';
+      if (boxEnvValueInput) boxEnvValueInput.value = 'regular';
       createBoxDialog.close();
 
       await loadSocialGraphAndNotifications();
@@ -2932,11 +3628,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Edit Profile & Rizz Modal (#6 & #16)
+  // Edit Profile & Rizz Modal (#6 & #16 + Avatar Focus Editor)
   const editProfileDialog = document.getElementById('edit-profile-dialog');
   const editAvatarInput = document.getElementById('edit-profile-avatar-file');
   const editAvatarPreview = document.getElementById('edit-profile-avatar-preview');
   const editAvatarStatus = document.getElementById('edit-profile-file-status');
+  const editAvatarFocusBtn = document.getElementById('edit-profile-focus-btn');
 
   function openEditProfileModal() {
     const mobileSheet = document.getElementById('mobile-profile-dialog');
@@ -2944,6 +3641,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const profCard = document.getElementById('profile-card-dialog');
     if (profCard?.open) profCard.close();
 
+    profileDraftFile = null;
     document.getElementById('edit-profile-username').value = currentUser.username || '';
     document.getElementById('edit-profile-rizz').value = currentUser.rizz || '';
     const editReceiptsToggle = document.getElementById('edit-profile-read-receipts');
@@ -2952,21 +3650,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (editAvatarInput) editAvatarInput.value = '';
     if (editAvatarStatus) editAvatarStatus.textContent = 'Keep current photo';
     if (editAvatarPreview) editAvatarPreview.hidden = true;
+    if (editAvatarFocusBtn) editAvatarFocusBtn.hidden = true;
     editProfileDialog?.showModal();
   }
 
-  editAvatarInput?.addEventListener('change', () => {
-    const file = editAvatarInput.files?.[0];
-    if (!file) return;
+  editAvatarInput?.addEventListener('change', async () => {
+    const rawFile = editAvatarInput.files?.[0];
+    if (!rawFile) return;
     try {
-      validateImageFile(file);
+      validateImageFile(rawFile);
+      let finalFile = rawFile;
+      if (typeof window.openImageFocusEditor === 'function') {
+        const res = await window.openImageFocusEditor(rawFile, { mode: 'avatar', forceOpen: false });
+        finalFile = res.file || rawFile;
+      }
+      profileDraftFile = finalFile;
       if (profileEditPreviewUrl) URL.revokeObjectURL(profileEditPreviewUrl);
-      profileEditPreviewUrl = URL.createObjectURL(file);
+      profileEditPreviewUrl = URL.createObjectURL(finalFile);
       editAvatarPreview.src = profileEditPreviewUrl;
       editAvatarPreview.hidden = false;
-      editAvatarStatus.textContent = file.name;
+      if (editAvatarFocusBtn) editAvatarFocusBtn.hidden = false;
+      editAvatarStatus.textContent = finalFile.name;
     } catch (err) {
+      profileDraftFile = null;
       editAvatarInput.value = '';
+      showToast(err.message);
+    }
+  });
+
+  editAvatarFocusBtn?.addEventListener('click', async () => {
+    const srcFile = profileDraftFile || editAvatarInput?.files?.[0];
+    if (!srcFile || typeof window.openImageFocusEditor !== 'function') return;
+    try {
+      const res = await window.openImageFocusEditor(srcFile, { mode: 'avatar', forceOpen: true });
+      profileDraftFile = res.file || srcFile;
+      if (profileEditPreviewUrl) URL.revokeObjectURL(profileEditPreviewUrl);
+      profileEditPreviewUrl = URL.createObjectURL(profileDraftFile);
+      editAvatarPreview.src = profileEditPreviewUrl;
+    } catch (err) {
       showToast(err.message);
     }
   });
@@ -2976,13 +3697,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     const username = document.getElementById('edit-profile-username').value.trim();
     const rizz = document.getElementById('edit-profile-rizz').value.trim().slice(0, 280);
     const readReceiptsEnabled = document.getElementById('edit-profile-read-receipts')?.checked !== false;
-    const file = editAvatarInput?.files?.[0] || null;
+    const file = profileDraftFile || editAvatarInput?.files?.[0] || null;
     const errEl = document.getElementById('edit-profile-error');
     const saveBtn = document.getElementById('edit-profile-save-btn');
     errEl.hidden = true;
 
     if (username.length < 2) {
       errEl.textContent = 'Username must be at least 2 characters.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(`${username} ${rizz}`, 350, 'Profile')
+        : null;
+    if (secErr) {
+      errEl.textContent = secErr;
       errEl.hidden = false;
       return;
     }
@@ -3170,25 +3901,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 180);
   });
 
-  // Edit Post Modal
+  // Edit Post Modal (with Focus Editor & Photo Protection Toggle)
   const editPostDialog = document.getElementById('edit-post-dialog');
   const editPostFileInput = document.getElementById('edit-post-image-file');
   const editPreviewBox = document.getElementById('edit-media-preview');
   const editPreviewImg = document.getElementById('edit-preview-img');
+  const editProtectCheck = document.getElementById('edit-post-protect-media');
 
   function openEditPostModal(postId) {
     const post = allPosts.find((p) => p.id === postId);
     if (!post) return;
     editingPostId = post.id;
     editRemoveCurrentImage = false;
+    editDraftFile = null;
+    editImageFocus = post.image_focus || { x: 50, y: 50, zoom: 1 };
     document.getElementById('edit-post-content').value = post.content;
     document.getElementById('edit-post-custom-emojis').value = (post.custom_emojis || []).join(' ');
+    if (editProtectCheck) editProtectCheck.checked = Boolean(post.protect_media);
     document.getElementById('edit-post-error').hidden = true;
     if (editPostFileInput) editPostFileInput.value = '';
     document.getElementById('edit-file-status').textContent = 'JPG, PNG, WebP or GIF';
 
     if (post.image_url) {
       editPreviewImg.src = post.image_url;
+      editPreviewImg.style.objectPosition = `${editImageFocus.x ?? 50}% ${editImageFocus.y ?? 50}%`;
       editPreviewBox.hidden = false;
     } else {
       editPreviewBox.hidden = true;
@@ -3196,26 +3932,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     editPostDialog?.showModal();
   }
 
-  editPostFileInput?.addEventListener('change', () => {
-    const file = editPostFileInput.files?.[0];
-    if (!file) return;
+  editPostFileInput?.addEventListener('change', async () => {
+    const rawFile = editPostFileInput.files?.[0];
+    if (!rawFile) return;
     try {
-      validateImageFile(file);
+      validateImageFile(rawFile);
+      let finalFile = rawFile;
+      let nextFocus = { x: 50, y: 50, zoom: 1 };
+      if (typeof window.openImageFocusEditor === 'function') {
+        const res = await window.openImageFocusEditor(rawFile, { mode: 'post', forceOpen: false });
+        finalFile = res.file || rawFile;
+        nextFocus = res.focus || nextFocus;
+      }
+      editDraftFile = finalFile;
+      editImageFocus = nextFocus;
       if (editPreviewObjectUrl) URL.revokeObjectURL(editPreviewObjectUrl);
-      editPreviewObjectUrl = URL.createObjectURL(file);
+      editPreviewObjectUrl = URL.createObjectURL(finalFile);
       editPreviewImg.src = editPreviewObjectUrl;
+      editPreviewImg.style.objectPosition = `${nextFocus.x ?? 50}% ${nextFocus.y ?? 50}%`;
       editPreviewBox.hidden = false;
       editRemoveCurrentImage = false;
-      document.getElementById('edit-file-status').textContent = file.name;
+      document.getElementById('edit-file-status').textContent = finalFile.name;
     } catch (err) {
+      editDraftFile = null;
       editPostFileInput.value = '';
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('edit-preview-focus')?.addEventListener('click', async () => {
+    const srcFile = editDraftFile || editPostFileInput?.files?.[0];
+    if (!srcFile) {
+      showToast('Upload a new photo to re-crop or adjust focus.');
+      return;
+    }
+    if (typeof window.openImageFocusEditor !== 'function') return;
+    try {
+      const res = await window.openImageFocusEditor(srcFile, { mode: 'post', forceOpen: true });
+      editDraftFile = res.file || srcFile;
+      editImageFocus = res.focus || { x: 50, y: 50, zoom: 1 };
+      if (editPreviewObjectUrl) URL.revokeObjectURL(editPreviewObjectUrl);
+      editPreviewObjectUrl = URL.createObjectURL(editDraftFile);
+      editPreviewImg.src = editPreviewObjectUrl;
+      editPreviewImg.style.objectPosition = `${editImageFocus.x ?? 50}% ${editImageFocus.y ?? 50}%`;
+    } catch (err) {
       showToast(err.message);
     }
   });
 
   document.getElementById('edit-preview-remove')?.addEventListener('click', () => {
     editRemoveCurrentImage = true;
+    editDraftFile = null;
     if (editPostFileInput) editPostFileInput.value = '';
+    if (editProtectCheck) editProtectCheck.checked = false;
     editPreviewBox.hidden = true;
     document.getElementById('edit-file-status').textContent = 'Photo removed';
   });
@@ -3228,13 +3997,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const content = document.getElementById('edit-post-content').value.trim();
     const customEmojis = parseCustomEmojis(document.getElementById('edit-post-custom-emojis').value);
-    const newFile = editPostFileInput?.files?.[0] || null;
+    const newFile = editDraftFile || editPostFileInput?.files?.[0] || null;
     const errEl = document.getElementById('edit-post-error');
     const saveBtn = document.getElementById('edit-save-btn');
     errEl.hidden = true;
 
     if (!content) {
       errEl.textContent = 'Story cannot be empty.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(content, 4000, 'Story')
+        : null;
+    if (secErr) {
+      errEl.textContent = secErr;
       errEl.hidden = false;
       return;
     }
@@ -3249,7 +4028,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const { error } = await client
         .from('v2_posts')
-        .update({ content, image_url: nextImageUrl, custom_emojis: customEmojis })
+        .update({
+          content,
+          image_url: nextImageUrl,
+          protect_media: Boolean(editProtectCheck?.checked && nextImageUrl),
+          image_focus: nextImageUrl ? editImageFocus || { x: 50, y: 50, zoom: 1 } : { x: 50, y: 50, zoom: 1 },
+          custom_emojis: customEmojis
+        })
         .eq('id', editingPostId)
         .eq('user_id', currentUser.id);
 
@@ -3286,6 +4071,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (nav === 'settings') switchMainView('settings');
       else if (nav === 'notifications') {
         switchMainView('notifications');
+        syncChromeNotifBanner(true);
         // Mark unread non-invite notifications read subtly
         const unreadIds = notifications.filter((n) => !n.is_read && n.type !== 'box_invite').map((n) => n.id);
         if (unreadIds.length && supabaseClient) {
@@ -3535,8 +4321,433 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 260);
   });
 
+  // =========================================================================
+  // SINGLE BOX LEFT 3-DOT MENU (ALUR DOM CALL + QUICK ADMIN SETTINGS)
+  // & WHATSAPP-STYLE MEMBER ROLE DIALOG + FULL IMAGE LIGHTBOX & PRIVACY SHIELD
+  // =========================================================================
+  const boxLeftDotsBtn = document.getElementById('box-left-dots-btn');
+  const boxLeftDropdown = document.getElementById('box-left-dropdown');
+
+  boxLeftDotsBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!boxLeftDropdown) return;
+    boxLeftDropdown.hidden = !boxLeftDropdown.hidden;
+  });
+
+  document.getElementById('start-alur-dom-btn')?.addEventListener('click', () => {
+    if (boxLeftDropdown) boxLeftDropdown.hidden = true;
+    if (!activeBoxId) return;
+    alurDomController?.promptStart(activeBoxId);
+  });
+
+  document.getElementById('toggle-box-approval-setting-btn')?.addEventListener('click', async () => {
+    if (!activeBoxId) return;
+    const box = allBoxesById.get(activeBoxId);
+    if (!box || myRoleByBoxId.get(activeBoxId) !== 'admin') return;
+    const nextVal = !box.require_admin_approval;
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_boxes')
+      .update({ require_admin_approval: nextVal })
+      .eq('id', activeBoxId);
+    if (error) {
+      showToast(error.message || 'Could not update invite approval setting.');
+      return;
+    }
+    box.require_admin_approval = nextVal;
+    syncSingleBoxAdminQuickSettings(box, true);
+    showToast(
+      nextVal
+        ? '🛡️ Admin approval is now REQUIRED for member invites.'
+        : '🛡️ Member invites no longer require Admin approval.'
+    );
+  });
+
+  document.getElementById('toggle-box-joinmsg-setting-btn')?.addEventListener('click', async () => {
+    if (!activeBoxId) return;
+    const box = allBoxesById.get(activeBoxId);
+    if (!box || myRoleByBoxId.get(activeBoxId) !== 'admin') return;
+    const nextVal = !(box.show_join_leave_msgs !== false);
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_boxes')
+      .update({ show_join_leave_msgs: nextVal })
+      .eq('id', activeBoxId);
+    if (error) {
+      showToast(error.message || 'Could not update join/leave message setting.');
+      return;
+    }
+    box.show_join_leave_msgs = nextVal;
+    syncSingleBoxAdminQuickSettings(box, true);
+    showToast(
+      nextVal
+        ? '👋 Join & leave alerts enabled in Box Chat.'
+        : '👋 Join & leave alerts turned off for this Box.'
+    );
+  });
+
+  // WhatsApp-Style Member Role & Management Dialog
+  const memberRoleDialog = document.getElementById('member-role-dialog');
+  const memberRoleSearchInput = document.getElementById('member-role-search-input');
+  const memberRoleChipsEl = document.getElementById('member-role-chips');
+  const memberCustomRoleSection = document.getElementById('member-custom-role-section');
+  const memberMakeAdminBtn = document.getElementById('member-modal-make-admin-btn');
+  const memberKickBtn = document.getElementById('member-modal-kick-btn');
+
+  function renderMemberRoleChips(filterText = '') {
+    if (!memberRoleChipsEl || !activeBoxId) return;
+    const box = allBoxesById.get(activeBoxId);
+    const envMeta = getBoxEnvironment(box?.environment);
+    const q = String(filterText || '').trim().toLowerCase();
+    const filtered = envMeta.roles.filter((r) => !q || r.toLowerCase().includes(q));
+
+    if (!filtered.length) {
+      memberRoleChipsEl.innerHTML = `<span style="font-size:11.5px;color:var(--text-faint);">Type any custom title above and click Save Custom Title!</span>`;
+      return;
+    }
+
+    const currentCustom = managingMemberTarget?.custom_role || '';
+    memberRoleChipsEl.innerHTML = filtered
+      .map(
+        (roleLabel) => `
+          <button type="button" class="sort-pill ${currentCustom === roleLabel ? 'active' : ''}" data-pick-member-role="${escapeHtml(roleLabel)}">
+            ${escapeHtml(roleLabel)}
+          </button>
+        `
+      )
+      .join('');
+  }
+
+  function openMemberManageModal(targetUserId) {
+    if (!activeBoxId || !memberRoleDialog) return;
+    if (myRoleByBoxId.get(activeBoxId) !== 'admin') return;
+
+    const box = allBoxesById.get(activeBoxId);
+    const envMeta = getBoxEnvironment(box?.environment);
+    const memberRow = allBoxMembers.find((m) => m.box_id === activeBoxId && m.user_id === targetUserId);
+    if (!memberRow) return;
+
+    const username = memberRow.profile?.username || 'Chef';
+    managingMemberTarget = {
+      userId: memberRow.user_id,
+      username,
+      role: memberRow.role,
+      custom_role: memberRow.custom_role || ''
+    };
+
+    const eyebrowEl = document.getElementById('member-role-env-eyebrow');
+    const titleEl = document.getElementById('member-role-title');
+    if (eyebrowEl) eyebrowEl.textContent = `${envMeta.emoji} ${envMeta.label.toUpperCase()}`;
+    if (titleEl) titleEl.textContent = `Manage ${username}`;
+
+    if (memberCustomRoleSection) {
+      memberCustomRoleSection.hidden = box?.environment === 'regular';
+    }
+    if (memberRoleSearchInput) {
+      memberRoleSearchInput.value = memberRow.custom_role || '';
+    }
+    renderMemberRoleChips('');
+
+    const isSelf = memberRow.user_id === currentUser.id;
+    if (memberMakeAdminBtn) memberMakeAdminBtn.hidden = isSelf || memberRow.role === 'admin';
+    if (memberKickBtn) memberKickBtn.hidden = isSelf || memberRow.role === 'admin';
+
+    memberRoleDialog.showModal();
+  }
+
+  async function saveMemberCustomRole(newTitle) {
+    if (!activeBoxId || !managingMemberTarget) return;
+    const cleanTitle = newTitle ? String(newTitle).trim().slice(0, 50) : null;
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_box_members')
+      .update({ custom_role: cleanTitle || null })
+      .eq('box_id', activeBoxId)
+      .eq('user_id', managingMemberTarget.userId);
+
+    if (error) {
+      showToast(error.message || 'Could not assign role.');
+      return;
+    }
+
+    memberRoleDialog?.close();
+    await loadSocialGraphAndNotifications();
+    renderSingleBoxMembers();
+    if (activeBoxSubtab === 'chat') renderChatMessages({ preserveScroll: true });
+    showToast(
+      cleanTitle
+        ? `Assigned "${cleanTitle}" to ${managingMemberTarget.username}!`
+        : `Cleared custom role for ${managingMemberTarget.username}.`
+    );
+  }
+
+  memberRoleSearchInput?.addEventListener('input', () => {
+    renderMemberRoleChips(memberRoleSearchInput.value);
+  });
+
+  memberRoleChipsEl?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-pick-member-role]');
+    if (!chip) return;
+    saveMemberCustomRole(chip.dataset.pickMemberRole);
+  });
+
+  document.getElementById('member-save-custom-role-btn')?.addEventListener('click', () => {
+    const typed = memberRoleSearchInput?.value.trim() || '';
+    if (!typed) {
+      showToast('Pick a role chip or type a custom title first.');
+      return;
+    }
+    saveMemberCustomRole(typed);
+  });
+
+  document.getElementById('member-clear-role-btn')?.addEventListener('click', () => {
+    saveMemberCustomRole(null);
+  });
+
+  memberMakeAdminBtn?.addEventListener('click', async () => {
+    if (!activeBoxId || !managingMemberTarget) return;
+    const { userId: targetUid, username: memberName } = managingMemberTarget;
+    if (!window.confirm(`Transfer Box Admin crown to ${memberName}? Each Box has one Admin.`)) return;
+
+    const client = ensureSupabaseReady();
+    const { error } = await client.rpc('v2_assign_box_admin', {
+      target_box_id: activeBoxId,
+      new_admin_user_id: targetUid
+    });
+    if (error) {
+      showToast(error.message || 'Could not assign Admin.');
+      return;
+    }
+
+    const box = allBoxesById.get(activeBoxId);
+    await client.from('v2_notifications').insert({
+      recipient_id: targetUid,
+      actor_id: currentUser.id,
+      type: 'box_admin',
+      box_id: activeBoxId,
+      summary: `👑 ${currentUser.username} made you Admin of "${box?.name || 'the Box'}"!`
+    });
+
+    memberRoleDialog?.close();
+    await loadSocialGraphAndNotifications();
+    syncSingleBoxAdminQuickSettings(box, false);
+    renderSingleBoxMembers();
+    showToast(`${memberName} is now the Box Admin!`);
+  });
+
+  memberKickBtn?.addEventListener('click', async () => {
+    if (!activeBoxId || !managingMemberTarget) return;
+    const { userId: targetUid, username: memberName } = managingMemberTarget;
+    if (!window.confirm(`Remove ${memberName} from this Box?`)) return;
+
+    const client = ensureSupabaseReady();
+    const { error } = await client
+      .from('v2_box_members')
+      .delete()
+      .eq('box_id', activeBoxId)
+      .eq('user_id', targetUid);
+
+    if (error) {
+      showToast(error.message || 'Could not remove member.');
+      return;
+    }
+
+    memberRoleDialog?.close();
+    await loadSocialGraphAndNotifications();
+    renderSingleBoxMembers();
+    showToast(`Removed ${memberName} from Box.`);
+  });
+
+  // Facebook-Style Full Image Lightbox + Save Image + Author Photo Protection Shield
+  const imageLightboxDialog = document.getElementById('image-lightbox-dialog');
+  const lightboxStage = document.getElementById('lightbox-stage');
+  const lightboxFullImg = document.getElementById('lightbox-full-img');
+  const lightboxAuthorName = document.getElementById('lightbox-author-name');
+  const lightboxProtectedBadge = document.getElementById('lightbox-protected-badge');
+  const lightboxSaveBtn = document.getElementById('lightbox-save-img-btn');
+  const lightboxZoomBtn = document.getElementById('lightbox-zoom-btn');
+  const lightboxShieldLayer = document.getElementById('lightbox-shield-layer');
+  const screenshotShieldCurtain = document.getElementById('screenshot-shield-curtain');
+
+  function openImageLightbox(postId) {
+    const post = allPosts.find((p) => p.id === postId);
+    if (!post?.image_url || !imageLightboxDialog) return;
+
+    lightboxCurrentPost = post;
+    lightboxZoomed = false;
+    lightboxStage?.classList.remove('is-zoomed');
+    if (lightboxZoomBtn) lightboxZoomBtn.textContent = '🔍 Zoom';
+    if (lightboxAuthorName) lightboxAuthorName.textContent = `Cooked by ${post.username}`;
+    if (lightboxFullImg) lightboxFullImg.src = post.image_url;
+
+    const isProtected = Boolean(post.protect_media);
+    imageLightboxDialog.classList.toggle('is-protected', isProtected);
+    if (lightboxProtectedBadge) lightboxProtectedBadge.hidden = !isProtected;
+    if (lightboxSaveBtn) lightboxSaveBtn.hidden = isProtected;
+    if (lightboxShieldLayer) lightboxShieldLayer.hidden = !isProtected;
+
+    imageLightboxDialog.showModal();
+  }
+
+  imageLightboxDialog?.addEventListener('close', () => {
+    lightboxCurrentPost = null;
+    lightboxZoomed = false;
+    lightboxStage?.classList.remove('is-zoomed');
+  });
+
+  lightboxZoomBtn?.addEventListener('click', () => {
+    lightboxZoomed = !lightboxZoomed;
+    lightboxStage?.classList.toggle('is-zoomed', lightboxZoomed);
+    lightboxZoomBtn.textContent = lightboxZoomed ? '🗕 Fit' : '🔍 Zoom';
+  });
+
+  lightboxSaveBtn?.addEventListener('click', async () => {
+    if (!lightboxCurrentPost?.image_url || lightboxCurrentPost.protect_media) return;
+    try {
+      const res = await fetch(lightboxCurrentPost.image_url);
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `alur-baksho-${lightboxCurrentPost.id.slice(0, 8)}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+      showToast('⬇ Photo saved to your device!');
+    } catch (_) {
+      window.open(lightboxCurrentPost.image_url, '_blank', 'noopener');
+    }
+  });
+
+  // Block right-click / drag on protected photos + activate Anti-Screenshot Curtain on capture/blur
+  document.addEventListener('contextmenu', (e) => {
+    if (
+      e.target.closest('.post-image-wrap.is-protected') ||
+      (imageLightboxDialog?.open && lightboxCurrentPost?.protect_media && e.target.closest('#image-lightbox-dialog'))
+    ) {
+      e.preventDefault();
+      showToast('🛡️ This photo is protected by its Chef.');
+    }
+  });
+
+  document.addEventListener('dragstart', (e) => {
+    if (e.target.closest('.post-image-wrap.is-protected, #image-lightbox-dialog.is-protected')) {
+      e.preventDefault();
+    }
+  });
+
+  function hasProtectedMediaOnScreen() {
+    if (imageLightboxDialog?.open && lightboxCurrentPost?.protect_media) return true;
+    const protectedCards = document.querySelectorAll('.post-image-wrap.is-protected');
+    for (const el of protectedCards) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  let shieldTimer = null;
+  function flashScreenshotShield(durationMs = 2200) {
+    if (!screenshotShieldCurtain || !hasProtectedMediaOnScreen()) return;
+    screenshotShieldCurtain.hidden = false;
+    window.clearTimeout(shieldTimer);
+    shieldTimer = window.setTimeout(() => {
+      if (document.hasFocus()) {
+        screenshotShieldCurtain.hidden = true;
+      }
+    }, durationMs);
+  }
+
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'PrintScreen') {
+      flashScreenshotShield(2600);
+      showToast('🛡️ Screenshot shield triggered for protected photo.');
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'S' || e.key === 's' || e.key === '4')) {
+      flashScreenshotShield(2600);
+    }
+    // Super Admin Quick Shortcut: Ctrl+Shift+A -> Command Center
+    if (currentUser.isSuperAdmin && e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+      e.preventDefault();
+      window.location.href = 'admin.html';
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (imageLightboxDialog?.open && lightboxCurrentPost?.protect_media && screenshotShieldCurtain) {
+      screenshotShieldCurtain.hidden = false;
+    }
+  });
+
+  window.addEventListener('focus', () => {
+    if (screenshotShieldCurtain) {
+      screenshotShieldCurtain.hidden = true;
+    }
+  });
+
   // Delegated clicks across dynamic cards, trays, nested comments, invites, & user avatars
   document.addEventListener('click', async (e) => {
+    // Close Single Box left 3-dot dropdown if clicking outside
+    if (boxLeftDropdown && !boxLeftDropdown.hidden && !e.target.closest('.box-left-menu-wrap')) {
+      boxLeftDropdown.hidden = true;
+    }
+
+    // Open Full Image Lightbox
+    const lightboxTrigger = e.target.closest('[data-open-lightbox]');
+    if (lightboxTrigger) {
+      openImageLightbox(lightboxTrigger.dataset.openLightbox);
+      return;
+    }
+
+    // Open WhatsApp-style Member Role & Options Modal
+    const manageMemBtn = e.target.closest('[data-open-member-manage]');
+    if (manageMemBtn) {
+      openMemberManageModal(manageMemBtn.dataset.openMemberManage);
+      return;
+    }
+
+    // Admin Approve / Reject Pending Join Request (`v2_approve_box_invite`)
+    const approveReqBtn = e.target.closest('[data-approve-box-req]');
+    if (approveReqBtn) {
+      const invId = approveReqBtn.dataset.approveBoxReq;
+      const client = ensureSupabaseReady();
+      const { error } = await client.rpc('v2_approve_box_invite', {
+        target_invite_id: invId,
+        approve: true
+      });
+      if (error) {
+        showToast(error.message || 'Could not approve request.');
+        return;
+      }
+      await loadSocialGraphAndNotifications();
+      renderSingleBoxMembers();
+      showToast('✅ Approved member into the Box!');
+      return;
+    }
+
+    const rejectReqBtn = e.target.closest('[data-reject-box-req]');
+    if (rejectReqBtn) {
+      const invId = rejectReqBtn.dataset.rejectBoxReq;
+      const client = ensureSupabaseReady();
+      const { error } = await client.rpc('v2_approve_box_invite', {
+        target_invite_id: invId,
+        approve: false
+      });
+      if (error) {
+        showToast(error.message || 'Could not decline request.');
+        return;
+      }
+      await loadSocialGraphAndNotifications();
+      renderSingleBoxMembers();
+      showToast('Join request declined.');
+      return;
+    }
     // Close held chat message popover if clicking outside
     if (heldActionMsgId && !e.target.closest('#chat-msg-action-popover')) {
       closeChatActionPopover();
@@ -3636,6 +4847,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Open a Box
     const openBoxEl = e.target.closest('[data-open-box]');
     if (openBoxEl) {
+      const profDialog = document.getElementById('profile-card-dialog');
+      if (profDialog?.open) profDialog.close();
       await openSingleBox(openBoxEl.dataset.openBox, 'stories');
       return;
     }
@@ -3908,7 +5121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Submit Comment or Nested Reply (#1 & #9)
+  // Submit Comment or Nested Reply (#1 & #9 — up to 4+ levels)
   document.addEventListener('submit', async (e) => {
     const form = e.target.closest('[data-comment-form]');
     if (!form) return;
@@ -3916,6 +5129,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const postId = form.dataset.commentForm;
     const parentCommentId = form.dataset.parentComment || null;
+    const rootThreadId = form.dataset.rootThread || parentCommentId || null;
     const input = form.querySelector('input[name="comment"]');
     const anonBox = form.querySelector('[data-anon-checkbox]');
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -3923,6 +5137,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const content = input.value.trim();
     const isAnonymous = Boolean(anonBox?.checked);
     if (!content) return;
+
+    const secErr =
+      typeof window.validateTextSecurityGate === 'function'
+        ? window.validateTextSecurityGate(content, 1000, 'Comment')
+        : null;
+    if (secErr) {
+      showToast(secErr);
+      return;
+    }
 
     const commentCooldownErr = checkClientShieldCooldown(
       'post-comment',
@@ -3948,14 +5171,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (error) throw new Error(error.message);
       markClientShieldAction('post-comment');
 
-      // Expand parent thread automatically so user sees their nested reply
+      // Expand root thread automatically so user sees their nested reply at any depth
+      if (rootThreadId) {
+        expandedCommentThreads.add(rootThreadId);
+      }
       if (parentCommentId) {
         expandedCommentThreads.add(parentCommentId);
       }
       activeReplyTarget = null;
 
-      // Notify post author (only use generic actor if anonymous so privacy stays 100% intact!)
+      // Notify post author + direct parent comment author (preserving anonymous privacy)
       const post = allPosts.find((p) => p.id === postId);
+      const parentComment = parentCommentId
+        ? (post?.comments || []).find((c) => c.id === parentCommentId)
+        : null;
+
       if (post && post.user_id !== currentUser.id) {
         await client.from('v2_notifications').insert({
           recipient_id: post.user_id,
@@ -3966,6 +5196,23 @@ document.addEventListener('DOMContentLoaded', async () => {
           summary: isAnonymous
             ? `Someone left an anonymous ${parentCommentId ? 'reply' : 'comment'} on your potato`
             : `${currentUser.username} ${parentCommentId ? 'replied' : 'commented'} on your potato`
+        });
+      }
+
+      if (
+        parentComment?.public_user_id &&
+        parentComment.public_user_id !== currentUser.id &&
+        parentComment.public_user_id !== post?.user_id
+      ) {
+        await client.from('v2_notifications').insert({
+          recipient_id: parentComment.public_user_id,
+          actor_id: isAnonymous ? null : currentUser.id,
+          type: 'reply',
+          post_id: postId,
+          box_id: post?.box_id || null,
+          summary: isAnonymous
+            ? `Someone replied anonymously to your comment`
+            : `${currentUser.username} replied to your comment`
         });
       }
 
@@ -4187,6 +5434,60 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // Official Platform Moderation Notices (`v2_moderation_notices`)
+  const modWarningDialog = document.getElementById('moderation-warning-dialog');
+  const modWarnTitleEl = document.getElementById('mod-warn-title');
+  const modWarnBodyEl = document.getElementById('mod-warn-body');
+
+  function presentModerationNotice(notice) {
+    if (!notice || !modWarningDialog) return;
+    activeModNoticeId = notice.id;
+    if (modWarnTitleEl) modWarnTitleEl.textContent = notice.title || 'Community Warning';
+    if (modWarnBodyEl) modWarnBodyEl.textContent = notice.message || 'Please follow community guidelines.';
+    if (!modWarningDialog.open) modWarningDialog.showModal();
+  }
+
+  async function checkAndSubscribeModerationNotices() {
+    if (!supabaseClient) return;
+    const { data } = await supabaseClient
+      .from('v2_moderation_notices')
+      .select('id, severity, title, message, created_at')
+      .eq('recipient_id', currentUser.id)
+      .is('acknowledged_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (data?.length) {
+      presentModerationNotice(data[0]);
+    }
+
+    modNoticeChannel = supabaseClient
+      .channel(`v2-mod-notices-${currentUser.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'v2_moderation_notices', filter: `recipient_id=eq.${currentUser.id}` },
+        (payload) => {
+          if (payload?.new && !payload.new.acknowledged_at) {
+            presentModerationNotice(payload.new);
+          }
+        }
+      )
+      .subscribe();
+  }
+
+  document.getElementById('mod-warn-ack-btn')?.addEventListener('click', async () => {
+    const noticeId = activeModNoticeId;
+    activeModNoticeId = null;
+    modWarningDialog?.close();
+    if (noticeId && supabaseClient) {
+      await supabaseClient
+        .from('v2_moderation_notices')
+        .update({ acknowledged_at: new Date().toISOString() })
+        .eq('id', noticeId)
+        .eq('recipient_id', currentUser.id);
+    }
+  });
+
   // =========================================================================
   // INITIAL BOOT & DEEP-LINK HANDLING (`?post=<uuid>`)
   // =========================================================================
@@ -4202,10 +5503,21 @@ document.addEventListener('DOMContentLoaded', async () => {
           })
         : null;
 
+    alurDomController =
+      typeof window.initAlurDomCalls === 'function'
+        ? window.initAlurDomCalls({
+            currentUser,
+            getBoxById: (id) => allBoxesById.get(id),
+            showToast
+          })
+        : null;
+
     await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
     await crispsController?.refresh();
     setupNotificationsRealtime();
     setupGlobalPresenceAndHeartbeat();
+    checkAndSubscribeModerationNotices();
+    syncSidebarQuoteFit();
 
     if (typeof isPasswordRecoveryUrl === 'function' && isPasswordRecoveryUrl()) {
       openChangePasswordModal();

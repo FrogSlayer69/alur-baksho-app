@@ -20,8 +20,11 @@
 7. **2-Comment Preview + Nested Replies + Hidden Anonymous Commenting** — Shows at most 2 top-level comments by default (prioritizing most liked/replied or most recent) with `"▾ View X more comments"` expansion, comment `♡ Like`, collapsed nested replies (`"↳ View X replies"`), and a discreet `⋯` anonymous toggle masked at the PostgreSQL view layer (`public.v2_comments_feed`).
 8. **Three-Dot (`⋯`) Hover Actions on Notifications** — Hover any notification to mark individual alerts as read or delete them cleanly.
 9. **Facebook-Style + Custom Post Reactions, Share, & Save** — Default reactions (`👍 ❤️ 😂 😮 😢 🔥`) plus author-defined custom emojis on every post, deep-link sharing (`?post=<id>`), and Saved Potatoes bookmarking.
-10. **Private Boxes (Max 10 Created per Chef), Single Admin Crown, & Baksho Shield** — Create up to 10 private Boxes per chef, transfer the single Admin crown (`v2_assign_box_admin` RPC), search previously viewed/searched usernames, and stay protected with server-side IP-hashed signup rate limiting (`register-v2`) and PostgreSQL anti-spam triggers.
-11. **Signature Clean Logo, Potato-in-Box Loader, & 12 Dual-Color Theme Combinations** — Crisp unblurred top-left potato logo, `#ff0000` Box + `#DD9220` Potato loader, 1-year cookie-persisted Dark Mode, and 12 dual-color palettes in **Settings & Themes**.
+10. **Private Boxes (Max 10 Created per Chef), 20 Searchable Environments, Custom Roles, & Optional Admin Approval** — Choose from 20+ Box genres (`Regular Adda`, `University / Versity`, `College`, `School`, `Bangladesh Office`, `Family`, `Gaming Squad`, `Shop / Dokan`, `Mess / Hostel`, etc.) with custom member role badges (`CR`, `Teacher`, `Boss`, `Manager`, `Dad`, `Sister`, etc.), optional Admin Invite Approval, and Messenger-style Join/Leave chat alerts.
+11. **`"🍳 Cook Alur Dom"` Live Group Voice, Video, Dual 50/50 Camera, & Screen-Share Calls** — Start a Discord-style WebRTC group call inside any Box from the top-left `⋯` menu, with Host forwarding/kick controls, screen sharing, and `Front`, `Back`, or `Dual 50/50` split camera modes.
+12. **Photo Focus Framing, Full Image Lightbox, Author Photo Protection, & Security Gates** — Interactive drag/zoom/rotate focus framing on upload, full-screen image lightbox with `Save Image`, optional author `🛡️ Protect photo` mode (disables Save & activates anti-screenshot blur curtain), and 8 MB / magic-byte / anti-Zalgo Security Gates.
+13. **Zero-Trust Super Admin Command Center (`admin.html` / `Ctrl+Shift+A`)** — Locked strictly to the verified Super Admin JWT + PBKDF2-SHA256 Step-Up Vault Passphrase, featuring 14-day interactive analytics charts, device telemetry, permanent Email & IP Firewall bans, user suspensions, live warnings, and full content moderation.
+14. **Signature Golden Potato Logo, Potato-in-Box Loader, & 12 Dual-Color Theme Combinations** — Emoji-inspired golden potato logo, `#ff0000` Box + `#DD9220` Potato loader, 1-year cookie-persisted Dark Mode, and 12 dual-color palettes in **Settings & Themes**.
 
 ---
 
@@ -56,12 +59,14 @@ If you want to host your own independent database and deployment:
 
 1. Create a new project at [supabase.com](https://supabase.com).
 2. In **Authentication → URL Configuration**, set **Site URL** to your production URL (e.g., `https://alur-baksho-app.netlify.app`) and add `https://alur-baksho-app.netlify.app/**` under **Redirect URLs**.
-3. Run all SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order (`0001` through `0004`) inside the **SQL Editor**.
-4. Deploy the Edge Functions [`register-v2`](supabase/functions/register-v2/index.ts), [`auth-v2`](supabase/functions/auth-v2/index.ts), and [`tenor-v2`](supabase/functions/tenor-v2/index.ts):
+3. Run all SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order (`0001` through `0006`) inside the **SQL Editor**.
+4. Deploy the Edge Functions [`register-v2`](supabase/functions/register-v2/index.ts), [`auth-v2`](supabase/functions/auth-v2/index.ts), [`tenor-v2`](supabase/functions/tenor-v2/index.ts), [`music-v2`](supabase/functions/music-v2/index.ts), and [`admin-v2`](supabase/functions/admin-v2/index.ts):
    ```bash
    supabase functions deploy register-v2 --no-verify-jwt
    supabase functions deploy auth-v2 --no-verify-jwt
    supabase functions deploy tenor-v2 --no-verify-jwt
+   supabase functions deploy music-v2 --no-verify-jwt
+   supabase functions deploy admin-v2 --no-verify-jwt
    ```
 5. Copy [`frontend/js/config.example.js`](frontend/js/config.example.js) to `frontend/js/config.js` (or set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Netlify Environment Variables — `scripts/build-config.sh` injects them automatically at deploy time).
 

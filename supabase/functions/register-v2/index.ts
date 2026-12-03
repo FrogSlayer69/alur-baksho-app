@@ -23,6 +23,18 @@ function extractClientIp(req: Request): string {
   return "unknown-ip";
 }
 
+function maskIp(ip: string): string {
+  if (!ip || ip === "unknown-ip") return "unknown";
+  if (ip.includes(".")) {
+    const parts = ip.split(".");
+    return parts.length === 4 ? `${parts[0]}.${parts[1]}.xxx.xxx` : ip;
+  }
+  if (ip.includes(":")) {
+    return `${ip.split(":").slice(0, 3).join(":")}:xxxx`;
+  }
+  return ip;
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -84,13 +96,19 @@ Deno.serve(async (req: Request) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
+    if (/(.)\1{12,}/.test(username)) {
+      return new Response(
+        JSON.stringify({ message: "Security Gate: Username contains excessive repeated characters." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) {
       return new Response(
         JSON.stringify({ message: "Please enter a valid email address." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    if (password.length < 8) {
+    if (password.length < 8 || password.length > 200) {
       return new Response(
         JSON.stringify({ message: "Choose a password with at least 8 characters." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -103,13 +121,32 @@ Deno.serve(async (req: Request) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    // Hash client IP + server secret salt so same-network floods are rate-limited without storing raw IPs
     const clientIp = extractClientIp(req);
     const salt = serviceKey.slice(-16) || "alur-baksho-v2-shield";
     const ipHash = await sha256Hex(`${salt}:ip:${clientIp}`);
     const uaHash = await sha256Hex(`${salt}:ua:${userAgent}`);
 
-    // Pre-check network rate limit BEFORE creating Auth user
+    // 1. Check permanent Email & IP Ban Gate BEFORE creating user
+    const { data: gateRes } = await supabaseAdmin.rpc("v2_service_check_access_gate", {
+      p_email: email,
+      p_ip_hash: ipHash,
+      p_user_id: null,
+      p_ip_masked: maskIp(clientIp),
+      p_user_agent: userAgent,
+    });
+
+    if (gateRes?.blocked) {
+      return new Response(
+        JSON.stringify({
+          blocked: true,
+          kind: gateRes.kind,
+          message: `Access Permanently Restricted: ${gateRes.reason || "Your email or network has been banned from Alur Baksho."}`,
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // 2. Pre-check network signup rate limit
     const { data: shieldCheck, error: shieldErr } = await supabaseAdmin.rpc(
       "v2_record_network_signup",
       {
@@ -157,13 +194,22 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Record successful signup against this network's rate-limit window
-    await supabaseAdmin.rpc("v2_record_network_signup", {
-      p_ip_hash: ipHash,
-      p_ua_hash: uaHash,
-      p_user_id: data.user.id,
-      p_commit: true,
-    });
+    // 3. Record signup rate-limit entry + IP log for Admin Security Console
+    await Promise.all([
+      supabaseAdmin.rpc("v2_record_network_signup", {
+        p_ip_hash: ipHash,
+        p_ua_hash: uaHash,
+        p_user_id: data.user.id,
+        p_commit: true,
+      }),
+      supabaseAdmin.rpc("v2_service_check_access_gate", {
+        p_email: email,
+        p_ip_hash: ipHash,
+        p_user_id: data.user.id,
+        p_ip_masked: maskIp(clientIp),
+        p_user_agent: userAgent,
+      }),
+    ]);
 
     return new Response(
       JSON.stringify({ user: { id: data.user.id, email: data.user.email } }),

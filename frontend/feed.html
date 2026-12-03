@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Alur Baksho V2 — Cook Your Potato</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d91e1e'/%3E%3Cpath d='M9.6 6.4C14.2 3.9 21.3 4.6 24.9 8.8C28.4 12.9 28.2 20.1 24.1 24.5C20.1 28.8 12.1 28.9 7.5 25.1C3.2 21.5 3.6 14.3 6.4 9.8C7.2 8.4 8.3 7.1 9.6 6.4Z' fill='%23DD9220'/%3E%3Ccircle cx='11.5' cy='13.5' r='1.5' fill='%236E3B06'/%3E%3Ccircle cx='19.8' cy='12.6' r='1.4' fill='%236E3B06'/%3E%3Ccircle cx='15.4' cy='18.2' r='1.6' fill='%236E3B06'/%3E%3Ccircle cx='10.4' cy='20.6' r='1.3' fill='%236E3B06'/%3E%3Ccircle cx='21.2' cy='19.8' r='1.4' fill='%236E3B06'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d91e1e'/%3E%3Cg transform='rotate(-28 16 16)'%3E%3Cpath d='M6 16.5C6 11.2 10.6 8.2 16.8 8.4C22.4 8.6 26.2 11.5 26.2 16.2C26.2 21.1 21.8 24.2 15.4 24.1C9.6 24 6 21.3 6 16.5Z' fill='%23E5A034' stroke='%237A4608' stroke-width='1.5'/%3E%3Cpath d='M9.5 12.2C12.6 10.4 17.8 10.3 21.4 11.8' stroke='%23FBE29D' stroke-width='1.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M12 16.5c.8.4 1.5.3 2-.2M19 14.8c.7.4 1.3.3 1.8-.2M15.5 20.2c.8.3 1.4.2 1.9-.3' stroke='%237A4608' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3C/svg%3E">
   <script>
     (function () {
       function readCookie(name) {
@@ -35,7 +35,6 @@
     })();
   </script>
   <style>
-    /* Critical cached styles for #8 Potato-in-Box Loader on instant load & refresh */
     .potato-loader-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(16,12,10,.58);backdrop-filter:blur(7px);transition:opacity .28s ease,visibility .28s ease}
     .potato-loader-overlay.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
     .potato-loader-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 30px 20px;border-radius:24px;border:1px solid rgba(255,255,255,.16);background:rgba(24,18,16,.82);box-shadow:0 24px 60px rgba(0,0,0,.42)}
@@ -49,28 +48,28 @@
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 <body class="app-page">
-  <!-- #8 Signature Potato-in-Box Loading Indicator (#ff0000 Box + #DD9220 Potatoes) -->
+  <!-- Anti-Screenshot Privacy Shield Curtain (activates on focus loss / PrintScreen when viewing protected media) -->
+  <div id="screenshot-shield-curtain" class="screenshot-shield-curtain" hidden>
+    <div>
+      <div style="font-size:36px;margin-bottom:8px;">🛡️</div>
+      <strong>Protected Chef Photo</strong>
+      <p>Screenshot &amp; image capture protection is active for protected posts.</p>
+    </div>
+  </div>
+
+  <!-- #8 Signature Potato-in-Box Loading Indicator -->
   <div class="potato-loader-overlay" id="potato-loader" role="status" aria-live="polite">
     <div class="potato-loader-card">
       <svg class="potato-loader-art" viewBox="0 0 120 100" aria-hidden="true">
         <polygon points="18,42 32,26 88,26 102,42" fill="#b80000" stroke="#7a0000" stroke-width="1.5"></polygon>
         <g class="potato-bob-1">
           <ellipse cx="42" cy="41" rx="14" ry="11" transform="rotate(-14 42 41)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
-          <circle cx="38" cy="38" r="1.3" fill="#6B3A07"></circle>
-          <circle cx="45" cy="42" r="1.2" fill="#6B3A07"></circle>
-          <circle cx="40" cy="45" r="1.0" fill="#6B3A07"></circle>
         </g>
         <g class="potato-bob-2">
           <ellipse cx="62" cy="36" rx="15" ry="12" transform="rotate(8 62 36)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
-          <circle cx="58" cy="33" r="1.3" fill="#6B3A07"></circle>
-          <circle cx="66" cy="36" r="1.4" fill="#6B3A07"></circle>
-          <circle cx="61" cy="40" r="1.1" fill="#6B3A07"></circle>
         </g>
         <g class="potato-bob-3">
           <ellipse cx="80" cy="42" rx="13.5" ry="10.5" transform="rotate(18 80 42)" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></ellipse>
-          <circle cx="77" cy="39" r="1.2" fill="#6B3A07"></circle>
-          <circle cx="84" cy="43" r="1.3" fill="#6B3A07"></circle>
-          <circle cx="79" cy="45" r="1.0" fill="#6B3A07"></circle>
         </g>
         <rect x="20" y="42" width="80" height="44" rx="7" fill="#ff0000" stroke="#8f0000" stroke-width="1.6"></rect>
         <polygon points="20,42 10,53 48,53 54,42" fill="#ff2b2b" stroke="#8f0000" stroke-width="1.4"></polygon>
@@ -91,19 +90,22 @@
   <input class="theme-state" type="radio" name="theme-palette" id="palette-violet" value="violet" data-theme-palette="violet">
 
   <div class="app-layout">
-    <!-- #4 & #6 Desktop Left Sidebar + Phone 5-Tab Bottom Bar (Home | Box | Cook | Alerts | Profile — NO Logout on phone bar!) -->
-    <aside class="sidebar" aria-label="Primary navigation">
+    <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
       <a class="brand sidebar-brand" href="feed.html">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32">
-            <path d="M9.6 6.4C14.2 3.9 21.3 4.6 24.9 8.8C28.4 12.9 28.2 20.1 24.1 24.5C20.1 28.8 12.1 28.9 7.5 25.1C3.2 21.5 3.6 14.3 6.4 9.8C7.2 8.4 8.3 7.1 9.6 6.4Z" fill="#DD9220" stroke="#7A4408" stroke-width="1.4"></path>
-            <path d="M11.2 8.6C14.3 7.1 18.7 7.5 21.3 9.7" stroke="#F7C978" stroke-width="1.6" stroke-linecap="round" fill="none"></path>
-            <circle cx="11.5" cy="13.5" r="1.35" fill="#6E3B06"></circle>
-            <circle cx="19.8" cy="12.6" r="1.2" fill="#6E3B06"></circle>
-            <circle cx="15.4" cy="18.2" r="1.45" fill="#6E3B06"></circle>
-            <circle cx="10.4" cy="20.6" r="1.1" fill="#6E3B06"></circle>
-            <circle cx="21.2" cy="19.8" r="1.25" fill="#6E3B06"></circle>
-            <circle cx="16.2" cy="23.4" r="1.0" fill="#6E3B06"></circle>
+            <defs>
+              <linearGradient id="aluGradFeed" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#F7CA6D"/>
+                <stop offset="58%" stop-color="#DE972B"/>
+                <stop offset="100%" stop-color="#A96810"/>
+              </linearGradient>
+            </defs>
+            <g transform="rotate(-28 16 16)">
+              <path d="M5.4 16.6C5.4 11.4 9.8 8.3 16.4 8.5C21.8 8.7 26.6 11.1 26.6 16.1C26.6 20.9 22.1 24.1 15.2 24.0C9.1 23.9 5.4 21.2 5.4 16.6Z" fill="url(#aluGradFeed)" stroke="#754307" stroke-width="1.45"/>
+              <path d="M9.4 12.1C12.7 10.3 18.1 10.2 21.8 11.8" stroke="#FFF0BE" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.88"/>
+              <path d="M11.4 16.7c.9.4 1.6.3 2.1-.2M18.8 14.9c.8.4 1.4.3 1.9-.2M15.1 20.3c.8.3 1.5.2 2-.3" stroke="#754307" stroke-width="1.25" stroke-linecap="round" fill="none" opacity="0.78"/>
+            </g>
           </svg>
         </span>
         <span class="brand-wordmark">Alur<span>Baksho</span></span>
@@ -112,7 +114,6 @@
       <span class="sidebar-caption">NAVIGATION</span>
 
       <nav class="side-nav">
-        <!-- 1. Home (Default) -->
         <button type="button" class="side-nav-item active" data-nav="home">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -123,7 +124,6 @@
           <span>Home</span>
         </button>
 
-        <!-- 2. Box Tab -->
         <button type="button" class="side-nav-item" data-nav="boxes">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -135,7 +135,6 @@
           <span>Box</span>
         </button>
 
-        <!-- #7 Phone-only Center "Cook" Tab with Potato/Pan Icon -->
         <button type="button" class="side-nav-item mobile-only-nav mobile-cook-tab" id="mobile-cook-btn">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -148,7 +147,6 @@
           <span>Cook</span>
         </button>
 
-        <!-- 3. Notification Tab -->
         <button type="button" class="side-nav-item" data-nav="notifications">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -160,7 +158,6 @@
           <span id="notif-badge" class="nav-badge" hidden>0</span>
         </button>
 
-        <!-- Desktop-only Saved & My Potatoes shortcuts -->
         <button type="button" class="side-nav-item desktop-only-nav" data-nav="saved">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -190,7 +187,12 @@
           <span>Settings</span>
         </button>
 
-        <!-- #6 Phone-only Profile Tab (Shows User's Profile Image -> Opens Profile/Saved/MyPosts/Theme/Logout Sheet) -->
+        <!-- Zero-Trust Super Admin Console Link (hidden unless verified Super Admin) -->
+        <a href="admin.html" class="side-nav-item desktop-only-nav admin-nav-pill" data-super-admin-only hidden>
+          <span class="nav-icon" aria-hidden="true">🛡️</span>
+          <span>Command Center</span>
+        </a>
+
         <button type="button" class="side-nav-item mobile-only-nav" id="mobile-profile-btn">
           <span class="avatar-presence-wrap avatar-presence-sm">
             <span class="nav-profile-avatar" id="mobile-nav-avatar">AB</span>
@@ -210,7 +212,17 @@
         <span>Cook your potato</span>
       </button>
 
-      <div class="sidebar-bottom">
+      <!-- Gentle Reminder Quote Card (shown when vertical space permits; auto-hides on zoom / short height) -->
+      <div id="sidebar-quote-wrap" class="sidebar-quote-wrap" aria-label="A gentle reminder">
+        <span class="sidebar-quote-kicker">A GENTLE REMINDER</span>
+        <blockquote class="sidebar-quote-card">
+          <span class="sidebar-quote-mark" aria-hidden="true">&ldquo;</span>
+          <p id="sidebar-quote-text">Small moments are still worth remembering.</p>
+          <footer>&mdash; YOUR BAKSHO</footer>
+        </blockquote>
+      </div>
+
+      <div class="sidebar-bottom" id="sidebar-bottom-block">
         <button type="button" id="sidebar-edit-profile-btn" class="sidebar-logout">
           <span class="logout-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -285,10 +297,9 @@
       </header>
 
       <!-- ================================================================
-           VIEW 1: HOME FEED (YouTube Box Chips + Cook Your Potato + Algo)
+           VIEW 1: HOME FEED
            ================================================================ -->
       <main id="view-home" class="view-container">
-        <!-- #5 YouTube-Style Horizontal Box Tabs + Quick Recent Boxes Trigger -->
         <div class="yt-chips-row">
           <div id="yt-chips-scroll" class="yt-chips-scroll" role="navigation" aria-label="Boxes quick bar">
             <button type="button" class="yt-chip active" data-chip="all">🥔 All</button>
@@ -302,8 +313,8 @@
           </button>
         </div>
 
-        <!-- 24-Hour Potato-Themed "Hot Crisps" Strip (Facebook-style 24h Stories) -->
-        <section id="crisps-strip-section" class="crisps-strip-section" aria-label="Hot Crisps (24-hour stories)">
+        <!-- 24-Hour Box-Mates "Hot Crisps" Strip -->
+        <section id="crisps-strip-section" class="crisps-strip-section" aria-label="Hot Crisps (24-hour Box-mate stories)">
           <button type="button" id="crisps-scroll-prev" class="crisps-nav-arrow crisps-nav-prev" aria-label="Scroll crisps left" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
           </button>
@@ -313,7 +324,6 @@
           </button>
         </section>
 
-        <!-- Compact Facebook-style "Let me cook" trigger (Default on Home so posts appear first!) -->
         <div id="let-me-cook-bar" class="let-me-cook-bar">
           <span class="avatar-presence-wrap">
             <div id="let-me-cook-avatar" class="avatar">AB</div>
@@ -327,7 +337,6 @@
           </button>
         </div>
 
-        <!-- #7 "Cook your potato" Composer + #2 Custom Emoji Reactions (Collapsible) -->
         <div id="home-composer-shell" class="composer-collapse-shell">
           <div class="composer-collapse-inner">
             <section class="composer-card" id="home-composer-card" aria-label="Cook your potato">
@@ -347,14 +356,20 @@
 
               <form id="create-post-form" class="composer-form" novalidate>
                 <label class="visually-hidden" for="post-content">Cook your potato</label>
-                <textarea id="post-content" placeholder="Cook your potato... What's sizzling on your mind today?" maxlength="5000" required></textarea>
+                <textarea id="post-content" placeholder="Cook your potato... What's sizzling on your mind today?" maxlength="4000" required></textarea>
 
                 <div id="composer-media-preview" class="media-preview-box" hidden>
                   <img id="composer-preview-img" alt="Selected photo preview">
-                  <button type="button" id="composer-preview-remove" class="media-preview-remove">Remove photo</button>
+                  <div class="media-preview-top-actions">
+                    <button type="button" id="composer-preview-focus" class="media-preview-btn">🎯 Focus</button>
+                    <button type="button" id="composer-preview-remove" class="media-preview-btn">✕ Remove</button>
+                  </div>
+                  <label class="media-protect-bar">
+                    <input type="checkbox" id="post-protect-media">
+                    <span>🛡️ Protect photo (Disable Save &amp; Screenshot Shield)</span>
+                  </label>
                 </div>
 
-                <!-- #2 Custom Emojis Attachment while Posting -->
                 <div class="composer-custom-emojis">
                   <span class="custom-emoji-label">Custom reactions:</span>
                   <input type="text" id="post-custom-emojis" class="custom-emoji-input" placeholder="Optional e.g. 🥔 🌶️" maxlength="32" aria-label="Custom reaction emojis">
@@ -382,7 +397,7 @@
                   </div>
 
                   <div class="composer-submit-row">
-                    <span id="char-counter">0 / 5000</span>
+                    <span id="char-counter">0 / 4000</span>
                     <button type="submit" id="post-submit-btn" class="button button-dark">
                       <span>Cook your potato</span>
                       <span class="button-arrow" aria-hidden="true">
@@ -401,7 +416,6 @@
           </div>
         </div>
 
-        <!-- #13 Facebook-Style Priority Feed Header -->
         <div class="feed-section-heading">
           <div>
             <span class="eyebrow" id="feed-mode-eyebrow">GLOBAL HOME</span>
@@ -417,7 +431,7 @@
       </main>
 
       <!-- ================================================================
-           VIEW 2: BOXES HUB (Create Box + Recently Navigated Boxes + Invites)
+           VIEW 2: BOXES HUB
            ================================================================ -->
       <section id="view-boxes" class="view-container" hidden>
         <div class="section-hero-bar">
@@ -442,7 +456,6 @@
           </div>
         </div>
 
-        <!-- Filter Tabs: All Boxes vs Recently Navigated Boxes (#5) -->
         <div class="yt-chips-row" style="margin-bottom:22px;">
           <div class="yt-chips-scroll">
             <button type="button" class="yt-chip active" data-box-hub-filter="all">📦 All Joined Boxes</button>
@@ -450,19 +463,16 @@
           </div>
         </div>
 
-        <!-- Pending Box Invites (if any) -->
         <div id="boxes-pending-invites-block" class="boxes-section-block" hidden>
           <h2 class="boxes-section-title">✉️ Pending Box Invitations</h2>
           <div id="boxes-pending-invites-list" class="notif-list"></div>
         </div>
 
-        <!-- #5 Recently Navigated / Entered Boxes -->
         <div id="recent-boxes-block" class="boxes-section-block">
           <h2 class="boxes-section-title">⏱ Recently Navigated Boxes</h2>
           <div id="recent-boxes-grid" class="boxes-grid"></div>
         </div>
 
-        <!-- All Joined Boxes -->
         <div id="all-boxes-block" class="boxes-section-block">
           <h2 class="boxes-section-title">🥔 Your Joined Boxes</h2>
           <div id="joined-boxes-grid" class="boxes-grid"></div>
@@ -470,15 +480,43 @@
       </section>
 
       <!-- ================================================================
-           VIEW 3: SINGLE BOX WORKSPACE (Stories | Realtime Chat | Members & Admin)
+           VIEW 3: SINGLE BOX WORKSPACE (Left 3-Dot Alur Dom Call + Stories + Chat + Members)
            ================================================================ -->
       <section id="view-single-box" class="view-container" hidden>
         <div class="box-banner">
           <div class="box-banner-top">
             <div class="box-banner-title">
+              <!-- Left-Side Three-Dot Menu with Frying-Pan "Cook Alur Dom" Group Call -->
+              <div class="box-left-menu-wrap">
+                <button type="button" id="box-left-dots-btn" class="box-left-dots-btn" title="Box actions &amp; Cook Alur Dom voice call" aria-label="Box options">⋯</button>
+                <div id="box-left-dropdown" class="box-left-dropdown" hidden>
+                  <button type="button" id="start-alur-dom-btn" class="notif-dropdown-item alur-dom-menu-btn">
+                    <!-- Frying Pan SVG Icon -->
+                    <svg viewBox="0 0 24 24" style="width:16px;height:16px;color:var(--accent-strong);" aria-hidden="true">
+                      <circle cx="10" cy="12" r="6.5"></circle>
+                      <circle cx="10" cy="12" r="3.2"></circle>
+                      <path d="M16.2 10.2 22 7.5"></path>
+                    </svg>
+                    <span>Cook &ldquo;Alur Dom&rdquo; (Voice/Video Call)</span>
+                  </button>
+                  <div id="box-admin-quick-settings" hidden>
+                    <div class="profile-divider" style="margin:5px 0;"></div>
+                    <button type="button" id="toggle-box-approval-setting-btn" class="notif-dropdown-item">
+                      🛡️ Invite Approval: OFF
+                    </button>
+                    <button type="button" id="toggle-box-joinmsg-setting-btn" class="notif-dropdown-item">
+                      👋 Join/Leave Msgs: ON
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <span id="single-box-emoji" class="box-emoji-badge">🥔</span>
-              <div>
-                <h2 id="single-box-name">Baksho</h2>
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                  <h2 id="single-box-name">Baksho</h2>
+                  <span id="single-box-env-pill" class="env-genre-pill">🥔 Regular (Adda)</span>
+                </div>
                 <p id="single-box-desc">Private stories &amp; live chat for box members only.</p>
               </div>
             </div>
@@ -490,6 +528,20 @@
               <span id="single-box-role" class="role-pill">MEMBER</span>
               <button type="button" id="back-to-boxes-btn" class="button button-outline">← Boxes</button>
             </div>
+          </div>
+
+          <!-- Live Active "Alur Dom" Group Call Strip -->
+          <div id="alur-dom-live-banner" class="alur-dom-live-banner" hidden>
+            <div style="display:flex;align-items:center;gap:9px;">
+              <span class="alur-dom-pulse-pan" aria-hidden="true">🍳</span>
+              <div>
+                <strong id="alur-dom-banner-title">Alur Dom is cooking!</strong>
+                <span id="alur-dom-banner-sub">Crew members are in the live voice &amp; video kitchen</span>
+              </div>
+            </div>
+            <button type="button" id="join-alur-dom-banner-btn" class="button button-dark" style="min-height:34px;padding:0 13px;font-size:12px;">
+              🍳 Join Alur Dom
+            </button>
           </div>
 
           <div class="box-subtabs" role="tablist">
@@ -518,7 +570,7 @@
           </div>
         </div>
 
-        <!-- Subpanel A: Box-Only Stories (#13) -->
+        <!-- Subpanel A: Box-Only Stories -->
         <div id="box-panel-stories">
           <div id="box-let-me-cook-bar" class="let-me-cook-bar">
             <span class="avatar-presence-wrap">
@@ -547,11 +599,18 @@
                 </div>
 
                 <form id="box-post-form" class="composer-form" novalidate>
-                  <textarea id="box-post-content" placeholder="Cook your potato for this Box crew..." maxlength="5000" required></textarea>
+                  <textarea id="box-post-content" placeholder="Cook your potato for this Box crew..." maxlength="4000" required></textarea>
 
                   <div id="box-media-preview" class="media-preview-box" hidden>
                     <img id="box-preview-img" alt="Selected photo preview">
-                    <button type="button" id="box-preview-remove" class="media-preview-remove">Remove photo</button>
+                    <div class="media-preview-top-actions">
+                      <button type="button" id="box-preview-focus" class="media-preview-btn">🎯 Focus</button>
+                      <button type="button" id="box-preview-remove" class="media-preview-btn">✕ Remove</button>
+                    </div>
+                    <label class="media-protect-bar">
+                      <input type="checkbox" id="box-post-protect-media">
+                      <span>🛡️ Protect photo (Disable Save &amp; Screenshot Shield)</span>
+                    </label>
                   </div>
 
                   <div class="composer-custom-emojis">
@@ -595,12 +654,11 @@
           <div id="box-feed-list" class="feed-list"></div>
         </div>
 
-        <!-- Subpanel B: Realtime Group Chat + Discord Markdown + Tenor GIFs & Stickers (#16) -->
+        <!-- Subpanel B: Realtime Group Chat -->
         <div id="box-panel-chat" hidden>
           <div class="box-chat-shell">
             <div id="box-chat-messages" class="box-chat-messages" aria-live="polite"></div>
 
-            <!-- Unread / Scrolled-Up Jump-to-Bottom Arrow + Unread Count -->
             <button type="button" id="chat-jump-bottom-btn" class="chat-jump-bottom-btn" hidden aria-label="Jump to latest messages">
               <span id="chat-jump-unread-badge" class="chat-jump-unread-badge" hidden>0 unread</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -609,14 +667,12 @@
               </svg>
             </button>
 
-            <!-- Long-Press Hold Message Action Popover (Bump / Edit / Delete) -->
             <div id="chat-msg-action-popover" class="chat-msg-action-popover" hidden role="menu">
               <button type="button" id="chat-action-bump-btn" class="chat-pop-btn" role="menuitem">🚀 Bump</button>
               <button type="button" id="chat-action-edit-btn" class="chat-pop-btn" role="menuitem">✏️ Edit</button>
               <button type="button" id="chat-action-delete-btn" class="chat-pop-btn danger" role="menuitem">🗑️ Delete</button>
             </div>
 
-            <!-- Discord-Style Tenor GIF & Sticker Picker -->
             <div id="chat-gif-picker" class="gif-picker-drawer" hidden>
               <div class="gif-picker-header">
                 <div class="gif-picker-tabs" role="tablist">
@@ -645,7 +701,6 @@
               <div id="gif-results-grid" class="gif-results-grid" aria-live="polite"></div>
             </div>
 
-            <!-- Editing Message Banner -->
             <div id="chat-edit-banner" class="chat-edit-banner" hidden>
               <span>✏️ Editing your message</span>
               <button type="button" id="chat-cancel-edit-btn" class="comment-link-btn">Cancel</button>
@@ -659,9 +714,16 @@
           </div>
         </div>
 
-        <!-- Subpanel C: Members, Invite by Username, & Single Admin Assignment (#16) -->
+        <!-- Subpanel C: Members, Admin Invite Approvals, & WhatsApp-Style Role Assignment -->
         <div id="box-panel-members" hidden>
           <div class="members-panel-card">
+            <!-- Admin Invite Approval Requests (shown to Box Admin when pending approvals exist) -->
+            <div id="box-admin-approvals-block" style="margin-bottom:14px;" hidden>
+              <h3 style="margin:0 0 8px;font:800 15px 'Manrope',sans-serif;color:var(--accent-strong);">🛡️ Join Requests Awaiting Admin Approval</h3>
+              <div id="box-admin-approvals-list" style="display:grid;gap:8px;"></div>
+              <div class="profile-divider" style="margin:12px 0;"></div>
+            </div>
+
             <div>
               <h3 style="margin:0 0 6px;font:800 16px 'Manrope',sans-serif;">Invite a Chef by Username</h3>
               <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">Search any username to view their Rizz card or invite them straight into this Box.</p>
@@ -675,11 +737,11 @@
               <div id="box-member-search-results" style="display:grid;gap:8px;margin-top:10px;"></div>
             </div>
 
-            <div class="profile-divider" style="margin:2px 0;"></div>
+            <div class="profile-divider" style="margin:12px 0;"></div>
 
             <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                <h3 style="margin:0;font:800 16px 'Manrope',sans-serif;">Box Crew (1 Admin)</h3>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+                <h3 id="box-crew-heading" style="margin:0;font:800 16px 'Manrope',sans-serif;">Box Crew (1 Admin)</h3>
                 <button type="button" id="leave-box-btn" class="post-action delete">Leave Box</button>
               </div>
               <div id="box-members-list" style="display:grid;gap:8px;"></div>
@@ -689,7 +751,7 @@
       </section>
 
       <!-- ================================================================
-           VIEW 4: NOTIFICATIONS & INVITES (#4 & #16)
+           VIEW 4: NOTIFICATIONS & CHROME PUSH PERMISSION
            ================================================================ -->
       <section id="view-notifications" class="view-container" hidden>
         <div class="section-hero-bar">
@@ -701,6 +763,18 @@
             <h1>Notifications</h1>
           </div>
           <button type="button" id="mark-all-read-btn" class="button button-outline">Mark all read</button>
+        </div>
+
+        <!-- Browser / Chrome Notifications Permission Prompt Card -->
+        <div id="chrome-notif-perm-banner" class="chrome-notif-banner" hidden>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:22px;">🔔</span>
+            <div>
+              <strong style="display:block;font-size:13.5px;">Get instant Chrome alerts</strong>
+              <span style="font-size:12px;color:var(--text-muted);">Allow browser notifications for Box invites, replies, and sizzling Alu tosses.</span>
+            </div>
+          </div>
+          <button type="button" id="enable-chrome-notif-btn" class="button button-dark" style="min-height:34px;padding:0 13px;font-size:12px;">Allow Alerts</button>
         </div>
 
         <div id="notifications-list" class="notif-list"></div>
@@ -720,7 +794,6 @@
           </div>
         </div>
 
-        <!-- Mode Selector -->
         <div class="settings-card">
           <div class="settings-card-header">
             <span class="eyebrow">DISPLAY MODE</span>
@@ -755,7 +828,6 @@
           </div>
         </div>
 
-        <!-- 12 Dual-Color Theme Combinations -->
         <div class="settings-card">
           <div class="settings-card-header">
             <span class="eyebrow">DUAL-TONE PALETTE STUDIO</span>
@@ -765,7 +837,7 @@
           <div id="settings-theme-grid" class="settings-theme-grid"></div>
         </div>
 
-        <!-- Home Layout & Messaging Privacy -->
+        <!-- Home Layout & Messaging Privacy (Both ON by default!) -->
         <div class="settings-card">
           <div class="settings-card-header">
             <span class="eyebrow">FEED &amp; MESSAGING PREFERENCES</span>
@@ -796,7 +868,6 @@
           </div>
         </div>
 
-        <!-- Account Shortcuts -->
         <div class="settings-card">
           <div class="settings-card-header">
             <span class="eyebrow">CHEF ACCOUNT</span>
@@ -806,6 +877,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             <button type="button" id="settings-edit-profile-btn" class="button button-dark">Edit Profile &amp; Rizz</button>
             <button type="button" id="settings-change-password-btn" class="button button-outline">Change Password</button>
+            <a href="admin.html" class="button button-outline" data-super-admin-only hidden>🛡️ Open Admin Command Center</a>
             <button type="button" class="button button-outline" data-logout-trigger>Sign out</button>
           </div>
         </div>
@@ -863,8 +935,7 @@
   </div>
 
   <!-- ====================================================================
-       MODAL 1: #16 FLOATING BLURRED PROFILE CARD (RIZZ + MUTUALS + INVITE)
-       (Never displays anyone's email address!)
+       MODAL 1: FLOATING BLURRED PROFILE CARD (RIZZ + MUTUAL CHEFS & BOXES)
        ==================================================================== -->
   <dialog id="profile-card-dialog" class="app-dialog profile-card-modal" aria-labelledby="profile-modal-name">
     <div class="profile-modal-banner">
@@ -895,7 +966,7 @@
       </div>
 
       <div id="profile-modal-mutual-wrap" class="mutual-section">
-        <span id="profile-modal-mutual-label" class="rizz-kicker">MUTUAL FRIENDS &amp; BOXES</span>
+        <span id="profile-modal-mutual-label" class="rizz-kicker">MUTUAL CHEFS &amp; BOXES</span>
         <div id="profile-modal-mutual-list" class="mutual-list"></div>
       </div>
 
@@ -919,7 +990,7 @@
   </dialog>
 
   <!-- ====================================================================
-       MODAL 2: #6 MOBILE PROFILE SHEET (Profile, Saved, My Posts, Theme, Logout)
+       MODAL 2: MOBILE PROFILE SHEET
        ==================================================================== -->
   <dialog id="mobile-profile-dialog" class="app-dialog" aria-labelledby="mobile-sheet-username">
     <div class="dialog-heading" style="margin-bottom:12px;">
@@ -937,7 +1008,6 @@
       </button>
     </div>
 
-    <!-- Mobile Theme & Dark Mode Controls (inputs inside dialog so showModal() top-layer works natively) -->
     <input class="theme-state" type="checkbox" id="mobile-theme-dark" data-theme-dark-toggle aria-label="Toggle dark mode">
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-potato" value="potato" data-theme-palette="potato" checked>
     <input class="theme-state" type="radio" name="mobile-theme-palette" id="mobile-palette-matcha" value="matcha" data-theme-palette="matcha">
@@ -970,6 +1040,10 @@
     </div>
 
     <div class="mobile-sheet-actions">
+      <a href="admin.html" class="sheet-menu-btn" data-super-admin-only hidden>
+        <span>🛡️</span>
+        <span>Admin Command Center</span>
+      </a>
       <button type="button" id="sheet-settings-btn" class="sheet-menu-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -1047,6 +1121,7 @@
         </label>
         <span id="edit-profile-file-status" class="file-upload-status">Keep current photo</span>
         <img id="edit-profile-avatar-preview" class="avatar-preview-thumb" alt="Avatar preview" hidden>
+        <button type="button" id="edit-profile-focus-btn" class="file-clear-btn" hidden>🎯 Focus</button>
       </div>
 
       <div class="privacy-toggle-row" style="margin-top:14px;">
@@ -1070,10 +1145,10 @@
   </dialog>
 
   <!-- ====================================================================
-       MODAL 4: CREATE A NEW BOX (BAKSHO)
+       MODAL 4: CREATE A NEW BOX (WITH SEARCHABLE ENVIRONMENTS & SETTINGS)
        ==================================================================== -->
-  <dialog id="create-box-dialog" class="app-dialog" aria-labelledby="create-box-title">
-    <div class="dialog-heading">
+  <dialog id="create-box-dialog" class="app-dialog create-box-modal" aria-labelledby="create-box-title">
+    <div class="dialog-heading" style="margin-bottom:12px;">
       <div>
         <span class="eyebrow" id="create-box-limit-badge">NEW CREW BAKSHO · MAX 10</span>
         <h2 id="create-box-title">Create a Box</h2>
@@ -1086,28 +1161,62 @@
     </div>
 
     <form id="create-box-form" novalidate>
-      <label class="field-label" for="box-name-input">Box Name</label>
-      <input type="text" id="box-name-input" class="dialog-input" placeholder="e.g. Midnight Roof Crew" maxlength="50" required>
-
-      <label class="field-label" for="box-emoji-input" style="margin-top:12px;">Box Icon Emoji</label>
-      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-        <input type="text" id="box-emoji-input" class="dialog-input" value="🥔" maxlength="8" style="width:68px;margin-top:0;text-align:center;font-size:18px;">
-        <div class="custom-emoji-presets">
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🥔">🥔</button>
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🌶️">🌶️</button>
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🍛">🍛</button>
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🎸">🎸</button>
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="🎮">🎮</button>
-          <button type="button" class="emoji-preset-chip" data-box-icon-preset="☕">☕</button>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;">
+        <div>
+          <label class="field-label" for="box-name-input" style="margin-top:0;">Box Name</label>
+          <input type="text" id="box-name-input" class="dialog-input" placeholder="e.g. CSE '26 Adda or Family" maxlength="50" required>
+        </div>
+        <div>
+          <label class="field-label" for="box-emoji-input" style="margin-top:0;">Icon</label>
+          <input type="text" id="box-emoji-input" class="dialog-input" value="🥔" maxlength="8" style="width:62px;text-align:center;font-size:18px;">
         </div>
       </div>
 
-      <label class="field-label" for="box-desc-input" style="margin-top:12px;">Description <span class="optional-label">OPTIONAL</span></label>
-      <textarea id="box-desc-input" rows="3" maxlength="300" placeholder="What is this Box about?"></textarea>
+      <!-- Searchable Environment / Genre Picker (Compact & Mobile Responsive!) -->
+      <div class="box-env-picker-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <label class="field-label" for="box-env-search-input" style="margin-top:0;">Environment / Genre</label>
+          <span id="box-selected-env-label" class="env-genre-pill">🥔 Regular (Adda)</span>
+        </div>
+        <input type="search" id="box-env-search-input" class="dialog-input" style="padding:8px 11px;font-size:12.5px;" placeholder="Search environment (e.g. Versity, BD Office, Family, Gaming, School, Shop)...">
+        <input type="hidden" id="box-environment-value" value="regular">
+        <div id="box-env-grid" class="box-env-grid" role="listbox" aria-label="Box environments"></div>
+        <div id="box-env-roles-preview" class="box-env-roles-preview">
+          Roles: <strong>Admin</strong> &amp; <strong>Member</strong> (Classic Adda mode)
+        </div>
+      </div>
+
+      <label class="field-label" for="box-desc-input" style="margin-top:10px;">Description <span class="optional-label">OPTIONAL</span></label>
+      <textarea id="box-desc-input" rows="2" maxlength="300" placeholder="What is this Box about?"></textarea>
+
+      <!-- Box Rules: Admin Invite Approval (OFF by default) & Join/Leave Messages (ON by default) -->
+      <div style="display:grid;gap:8px;margin-top:11px;">
+        <div class="privacy-toggle-row" style="padding:9px 12px;">
+          <div class="privacy-toggle-copy">
+            <strong style="font-size:12.5px;">Admin approval for member invites</strong>
+            <span style="font-size:11px;">Off by default — turn on to approve invites before people join chat.</span>
+          </div>
+          <label class="ios-switch">
+            <input type="checkbox" id="box-require-approval-input">
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+
+        <div class="privacy-toggle-row" style="padding:9px 12px;">
+          <div class="privacy-toggle-copy">
+            <strong style="font-size:12.5px;">Messenger-style join &amp; leave alerts</strong>
+            <span style="font-size:11px;">Show &ldquo;joined/left the Box&rdquo; messages inside Box Chat.</span>
+          </div>
+          <label class="ios-switch">
+            <input type="checkbox" id="box-join-leave-msgs-input" checked>
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+      </div>
 
       <div id="create-box-error" class="form-message form-message-error" role="alert" hidden></div>
 
-      <div class="dialog-actions">
+      <div class="dialog-actions" style="margin-top:14px;">
         <button type="button" class="button button-outline" data-close-dialog="create-box-dialog">Cancel</button>
         <button type="submit" id="create-box-submit-btn" class="button button-dark">Create Box</button>
       </div>
@@ -1115,7 +1224,7 @@
   </dialog>
 
   <!-- ====================================================================
-       MODAL 5: GLOBAL USERNAME SEARCH & INVITE TO BOX (#16)
+       MODAL 5: GLOBAL USERNAME SEARCH & INVITE TO BOX
        ==================================================================== -->
   <dialog id="user-search-dialog" class="app-dialog" aria-labelledby="user-search-title">
     <div class="dialog-heading">
@@ -1164,7 +1273,7 @@
 
     <form id="edit-post-form" novalidate>
       <label class="field-label" for="edit-post-content">Story</label>
-      <textarea id="edit-post-content" rows="5" maxlength="5000" required></textarea>
+      <textarea id="edit-post-content" rows="5" maxlength="4000" required></textarea>
 
       <label class="field-label" for="edit-post-custom-emojis" style="margin-top:12px;">Custom reaction emojis</label>
       <input type="text" id="edit-post-custom-emojis" class="dialog-input" placeholder="e.g. 🥔 🌶️ 🔥" maxlength="32">
@@ -1172,7 +1281,14 @@
       <label class="field-label" for="edit-post-image-file" style="margin-top:12px;">Photo</label>
       <div id="edit-media-preview" class="media-preview-box" hidden>
         <img id="edit-preview-img" alt="Post photo preview">
-        <button type="button" id="edit-preview-remove" class="media-preview-remove">Remove photo</button>
+        <div class="media-preview-top-actions">
+          <button type="button" id="edit-preview-focus" class="media-preview-btn">🎯 Focus</button>
+          <button type="button" id="edit-preview-remove" class="media-preview-btn">✕ Remove</button>
+        </div>
+        <label class="media-protect-bar">
+          <input type="checkbox" id="edit-post-protect-media">
+          <span>🛡️ Protect photo (Disable Save &amp; Screenshot Shield)</span>
+        </label>
       </div>
 
       <div class="file-upload-field" style="margin-top:6px;">
@@ -1230,12 +1346,12 @@
   </dialog>
 
   <!-- ====================================================================
-       MODAL 8: 24-HOUR HOT CRISP STUDIO EDITOR (FACEBOOK-STYLE STORY CREATOR)
+       MODAL 8: 24-HOUR HOT CRISP STUDIO (ROTATE / ZOOM / PAN + MUSIC + STICKERS)
        ==================================================================== -->
   <dialog id="crisp-editor-dialog" class="app-dialog crisp-editor-modal" aria-labelledby="crisp-editor-title">
-    <div class="dialog-heading" style="margin-bottom:12px;">
+    <div class="dialog-heading" style="margin-bottom:10px;">
       <div>
-        <span class="eyebrow">24-HOUR HOT CRISP STUDIO</span>
+        <span class="eyebrow">24-HOUR BOX-MATES CRISP STUDIO</span>
         <h2 id="crisp-editor-title">Fry a Crisp</h2>
       </div>
       <button type="button" class="dialog-close" data-close-dialog="crisp-editor-dialog" aria-label="Close Crisp studio">
@@ -1247,28 +1363,59 @@
       <!-- Interactive 9:16 Canvas Stage -->
       <div class="crisp-stage-wrap">
         <div id="crisp-editor-stage" class="crisp-stage crisp-bg-sunset-roast">
-          <img id="crisp-stage-photo" class="crisp-stage-photo fit-cover" alt="" hidden>
+          <img id="crisp-stage-photo" class="crisp-stage-photo fit-cover" alt="" draggable="false" hidden>
           <div id="crisp-stage-overlays" class="crisp-stage-overlays"></div>
-          <span class="crisp-stage-hint">Drag text or stickers anywhere on your Crisp</span>
+          <div id="crisp-stage-music-badge" class="crisp-music-stage-pill" hidden></div>
+          <span class="crisp-stage-hint">Drag photo, text, or stickers anywhere</span>
         </div>
       </div>
 
-      <!-- Rich Creation Controls (Photo, Backgrounds, Text Styles, Emoji & Tenor Stickers) -->
+      <!-- Creation Controls -->
       <div class="crisp-controls-col">
         <div class="crisp-tool-row">
           <input type="file" id="crisp-photo-input" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
-          <label for="crisp-photo-input" class="button button-outline" style="min-height:36px;padding:0 12px;font-size:12px;cursor:pointer;">
+          <label for="crisp-photo-input" class="button button-outline" style="min-height:34px;padding:0 11px;font-size:12px;cursor:pointer;">
             📷 Photo
           </label>
-          <button type="button" id="crisp-fit-toggle-btn" class="button button-outline" style="min-height:36px;padding:0 11px;font-size:12px;" hidden>
+          <button type="button" id="crisp-fit-toggle-btn" class="button button-outline" style="min-height:34px;padding:0 10px;font-size:12px;" hidden>
             Fit: Cover
           </button>
-          <button type="button" id="crisp-clear-photo-btn" class="button button-outline" style="min-height:36px;padding:0 11px;font-size:12px;" hidden>
+          <button type="button" id="crisp-clear-photo-btn" class="button button-outline" style="min-height:34px;padding:0 10px;font-size:12px;" hidden>
             ✕ Photo
           </button>
-          <button type="button" id="crisp-add-text-btn" class="button button-dark" style="min-height:36px;padding:0 13px;font-size:12px;">
-            Aa Add Text
+          <button type="button" id="crisp-add-text-btn" class="button button-dark" style="min-height:34px;padding:0 12px;font-size:12px;">
+            Aa Text
           </button>
+          <button type="button" id="crisp-toggle-music-btn" class="button button-outline" style="min-height:34px;padding:0 11px;font-size:12px;">
+            🎵 Music
+          </button>
+        </div>
+
+        <!-- Photo Rotate / Zoom / Reset Controls (shown when photo is uploaded) -->
+        <div id="crisp-photo-transform-bar" class="crisp-layer-inspector" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:11.5px;">📐 Photo Place, Zoom &amp; Rotate</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="post-action" id="crisp-rot-left-btn">↺ -90°</button>
+              <button type="button" class="post-action" id="crisp-rot-right-btn">↻ +90°</button>
+              <button type="button" class="post-action" id="crisp-photo-reset-btn">Reset</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+            <span style="font-size:11px;color:var(--text-muted);font-weight:700;">Zoom</span>
+            <input type="range" id="crisp-photo-zoom-range" min="50" max="300" value="100" style="flex:1;">
+            <span id="crisp-photo-zoom-val" style="font-size:11px;font-weight:800;min-width:36px;text-align:right;">100%</span>
+          </div>
+        </div>
+
+        <!-- Short Music Picker Drawer -->
+        <div id="crisp-music-drawer" class="crisp-stickers-box" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong style="font-size:11.5px;">🎵 Add Music Clip (Millions of Songs + CC0 Beats)</strong>
+            <button type="button" id="crisp-clear-music-btn" class="comment-link-btn danger" hidden>✕ Remove track</button>
+          </div>
+          <input type="search" id="crisp-music-search-input" class="dialog-input" style="margin-top:6px;padding:7px 10px;font-size:12.5px;" placeholder="Search songs, artists, Bangla, Lo-Fi, Anime OST...">
+          <div id="crisp-music-results" class="crisp-music-results"></div>
         </div>
 
         <!-- Background Gradients -->
@@ -1286,7 +1433,7 @@
           </div>
         </div>
 
-        <!-- Selected Layer Inspector (Text / Sticker Size, Font, Color, Pill, Delete) -->
+        <!-- Selected Layer Inspector -->
         <div id="crisp-layer-inspector" class="crisp-layer-inspector" hidden>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <strong id="crisp-inspector-label" style="font-size:12px;">Selected Layer</strong>
@@ -1321,10 +1468,8 @@
 
         <!-- Quick Stickers & Tenor Sticker Search -->
         <div class="crisp-stickers-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span class="field-label" style="margin-top:0;font-size:11px;">Stickers &amp; Vibes</span>
-          </div>
-          <div class="crisp-emoji-stickers">
+          <span class="field-label" style="margin-top:0;font-size:11px;">Stickers &amp; Vibes</span>
+          <div class="crisp-emoji-stickers" style="margin-top:5px;">
             <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🥔">🥔</button>
             <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🔥">🔥</button>
             <button type="button" class="emoji-preset-chip" data-crisp-emoji-sticker="🌶️">🌶️</button>
@@ -1351,7 +1496,7 @@
   </dialog>
 
   <!-- ====================================================================
-       MODAL 9: FULL 24-HOUR HOT CRISP VIEWER
+       MODAL 9: FULL 24-HOUR HOT CRISP VIEWER (FULL-SCREEN ON PHONE + MUSIC)
        ==================================================================== -->
   <dialog id="crisp-viewer-dialog" class="app-dialog crisp-viewer-modal" aria-label="Hot Crisp viewer">
     <div class="crisp-viewer-frame">
@@ -1366,13 +1511,16 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="crisp-viewer-mute-btn" class="crisp-viewer-icon-btn" title="Mute / Unmute music" hidden>🔊</button>
           <button type="button" id="crisp-viewer-delete-btn" class="crisp-viewer-icon-btn" title="Delete your Crisp" hidden>🗑️</button>
           <button type="button" class="crisp-viewer-icon-btn" data-close-dialog="crisp-viewer-dialog" aria-label="Close">✕</button>
         </div>
       </div>
 
+      <div id="crisp-viewer-music-pill" class="crisp-viewer-music-pill" hidden></div>
+
       <div id="crisp-viewer-stage" class="crisp-stage crisp-viewer-stage crisp-bg-sunset-roast">
-        <img id="crisp-viewer-photo" class="crisp-stage-photo fit-cover" alt="" hidden>
+        <img id="crisp-viewer-photo" class="crisp-stage-photo fit-cover" alt="" draggable="false" hidden>
         <div id="crisp-viewer-overlays" class="crisp-stage-overlays"></div>
       </div>
 
@@ -1389,6 +1537,127 @@
     </div>
   </dialog>
 
+  <!-- ====================================================================
+       MODAL 10: FACEBOOK-STYLE FULL IMAGE LIGHTBOX (+ SAVE / PROTECTED SHIELD)
+       ==================================================================== -->
+  <dialog id="image-lightbox-dialog" class="app-dialog image-lightbox-modal" aria-label="Full image viewer">
+    <div class="lightbox-topbar">
+      <div class="lightbox-author-meta">
+        <strong id="lightbox-author-name">Chef</strong>
+        <span id="lightbox-protected-badge" class="env-genre-pill" hidden>🛡️ Protected by Chef</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" id="lightbox-zoom-btn" class="lightbox-action-btn">🔍 Zoom</button>
+        <button type="button" id="lightbox-save-img-btn" class="lightbox-action-btn">⬇ Save Image</button>
+        <button type="button" class="lightbox-action-btn" data-close-dialog="image-lightbox-dialog" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage">
+      <img id="lightbox-full-img" alt="Full post view" draggable="false">
+      <div id="lightbox-shield-layer" class="lightbox-shield-layer" hidden></div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 11: WHATSAPP-STYLE MEMBER ROLE & ADMIN MANAGEMENT DIALOG
+       ==================================================================== -->
+  <dialog id="member-role-dialog" class="app-dialog" aria-labelledby="member-role-title">
+    <div class="dialog-heading" style="margin-bottom:10px;">
+      <div>
+        <span class="eyebrow" id="member-role-env-eyebrow">BOX MEMBER OPTIONS</span>
+        <h2 id="member-role-title">Manage Member</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="member-role-dialog" aria-label="Close">✕</button>
+    </div>
+
+    <div id="member-custom-role-section">
+      <label class="field-label" for="member-role-search-input" style="margin-top:0;">Assign Environment Role</label>
+      <input type="search" id="member-role-search-input" class="dialog-input" style="padding:8px 11px;font-size:12.5px;" placeholder="Filter roles or type a custom title...">
+      <div id="member-role-chips" class="member-role-chips"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button type="button" id="member-clear-role-btn" class="button button-outline" style="flex:1;min-height:34px;font-size:12px;">Clear Title</button>
+        <button type="button" id="member-save-custom-role-btn" class="button button-dark" style="flex:1;min-height:34px;font-size:12px;">Save Custom Title</button>
+      </div>
+    </div>
+
+    <div class="profile-divider" style="margin:14px 0;"></div>
+
+    <div style="display:grid;gap:8px;">
+      <button type="button" id="member-modal-make-admin-btn" class="sheet-menu-btn">
+        <span>👑</span>
+        <span>Transfer Box Admin Crown</span>
+      </button>
+      <button type="button" id="member-modal-kick-btn" class="sheet-menu-btn danger">
+        <span>🚪</span>
+        <span>Remove Member from Box</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 12: OFFICIAL ADMIN MODERATION WARNING ALERT
+       ==================================================================== -->
+  <dialog id="moderation-warning-dialog" class="app-dialog" aria-labelledby="mod-warn-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow" style="color:var(--danger-text);">⚠️ OFFICIAL PLATFORM NOTICE</span>
+        <h2 id="mod-warn-title">Community Warning</h2>
+      </div>
+    </div>
+    <div id="mod-warn-body" style="padding:14px;border-radius:13px;background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-text);font-size:13.5px;line-height:1.55;"></div>
+    <div class="dialog-actions">
+      <button type="button" id="mod-warn-ack-btn" class="button button-dark">I Understand &amp; Acknowledge</button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL 13: "COOK ALUR DOM" CONFIRMATION + WEBRTC VOICE/VIDEO/SCREEN CALL
+       ==================================================================== -->
+  <dialog id="alur-dom-confirm-dialog" class="app-dialog" aria-labelledby="alur-dom-confirm-title">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">🍳 BOX GROUP VOICE &amp; VIDEO</span>
+        <h2 id="alur-dom-confirm-title">Start Cooking &ldquo;Alur Dom&rdquo;?</h2>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="alur-dom-confirm-dialog" aria-label="Close">✕</button>
+    </div>
+    <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13.5px;line-height:1.55;">
+      You&rsquo;re about to fire up the frying pan and start a live <strong>Alur Dom</strong> group voice &amp; video call for everyone in this Box. Other members will see the live call banner and can hop in to talk, share screen, or turn on cameras!
+    </p>
+    <div class="dialog-actions">
+      <button type="button" class="button button-outline" data-close-dialog="alur-dom-confirm-dialog">Not right now</button>
+      <button type="button" id="confirm-start-alur-dom-btn" class="button button-dark">🍳 Yes, Cook Alur Dom!</button>
+    </div>
+  </dialog>
+
+  <!-- Discord-Style Group Call Overlay / Dock -->
+  <section id="alur-dom-call-overlay" class="alur-dom-call-overlay" hidden aria-label="Alur Dom group call">
+    <div class="alur-dom-call-header">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+        <span style="font-size:20px;">🍳</span>
+        <div style="min-width:0;">
+          <strong id="alur-dom-room-title">Alur Dom Kitchen</strong>
+          <span id="alur-dom-host-badge" class="env-genre-pill">👑 Host</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" id="alur-dom-minimize-btn" class="lightbox-action-btn" title="Minimize / Expand call">🗕 Minimize</button>
+      </div>
+    </div>
+
+    <div id="alur-dom-tiles-grid" class="alur-dom-tiles-grid"></div>
+
+    <div class="alur-dom-controls-bar">
+      <button type="button" id="alur-dom-mic-btn" class="alur-dom-ctrl-btn is-active" title="Toggle Microphone">🎙️ Mic On</button>
+      <button type="button" id="alur-dom-cam-off-btn" class="alur-dom-ctrl-btn" data-cam-mode="off">📷 Cam Off</button>
+      <button type="button" id="alur-dom-cam-front-btn" class="alur-dom-ctrl-btn" data-cam-mode="front" title="Front Camera">🤳 Front</button>
+      <button type="button" id="alur-dom-cam-back-btn" class="alur-dom-ctrl-btn" data-cam-mode="back" title="Back Camera">📸 Back</button>
+      <button type="button" id="alur-dom-cam-dual-btn" class="alur-dom-ctrl-btn" data-cam-mode="dual" title="Front + Back 50/50 Split Camera">🌗 Dual 50/50</button>
+      <button type="button" id="alur-dom-screen-btn" class="alur-dom-ctrl-btn" title="Share Screen">🖥️ Screen</button>
+      <button type="button" id="alur-dom-hangup-btn" class="alur-dom-ctrl-btn hangup">📞 Leave</button>
+    </div>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/utils/theme.js"></script>
@@ -1400,6 +1669,7 @@
   <script src="js/utils/markdown.js"></script>
   <script src="js/utils/auth.js"></script>
   <script src="js/crisps.js"></script>
+  <script src="js/alur_dom.js"></script>
   <script src="js/feed.js"></script>
 </body>
 </html>
