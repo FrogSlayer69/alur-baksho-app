@@ -170,6 +170,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   let notifications = [];
   let pendingInvites = [];
   let allPosts = [];
+  // Keep algorithmic ranking from reshuffling cards while the user is actively scrolling.
+  let homeFeedScrollHoldUntil = 0;
+  window.addEventListener('scroll', () => {
+    homeFeedScrollHoldUntil = Date.now() + 1300;
+  }, { passive: true });
 
   // UI transient states
   const expandedCommentThreads = new Set(); // Collapsed by default (#1)
@@ -1281,6 +1286,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         visible = [...visible].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       }
+
+      // Reactions can change ranking, but never move a card underneath someone's
+      // finger while they are reading. Keep the currently displayed order briefly.
+      if (Date.now() < homeFeedScrollHoldUntil) {
+        const currentIds = Array.from(homeFeedList.querySelectorAll('[data-post-id]'))
+          .map((node) => node.dataset.postId);
+        const byId = new Map(visible.map((post) => [post.id, post]));
+        const stableOrder = currentIds.map((id) => byId.get(id)).filter(Boolean);
+        const alreadyShown = new Set(stableOrder.map((post) => post.id));
+        visible = [...stableOrder, ...visible.filter((post) => !alreadyShown.has(post.id))];
+      }
     }
 
     if (!visible.length) {
@@ -1305,7 +1321,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    // Keep the same post at the same viewport position when content is refreshed.
+    const firstVisiblePost = Array.from(homeFeedList.querySelectorAll('[data-post-id]'))
+      .find((node) => node.getBoundingClientRect().bottom > 0);
+    const anchorId = firstVisiblePost?.dataset.postId || null;
+    const anchorTop = firstVisiblePost?.getBoundingClientRect().top ?? null;
+
     homeFeedList.innerHTML = visible.map((p) => renderPostCardMarkup(p, showBoxPill)).join('');
+
+    if (anchorId && anchorTop !== null) {
+      const nextAnchor = homeFeedList.querySelector(`[data-post-id="${CSS.escape(anchorId)}"]`);
+      if (nextAnchor) {
+        const shift = nextAnchor.getBoundingClientRect().top - anchorTop;
+        if (Math.abs(shift) > 1) window.scrollBy({ top: shift, behavior: 'instant' });
+      }
+    }
   }
 
   // =========================================================================
@@ -5077,18 +5107,32 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // Delete Own Comment
+    // Delete Own Comment — confirm first, then keep a same-height tombstone until refresh.
     const delCommentBtn = e.target.closest('[data-delete-comment]');
     if (delCommentBtn) {
       const cid = delCommentBtn.dataset.deleteComment;
+      const commentNode = delCommentBtn.closest('.comment-item');
+      if (!window.confirm('Delete this comment? It will disappear completely after the next refresh.')) return;
+
+      const reservedHeight = commentNode?.getBoundingClientRect().height || 0;
+      delCommentBtn.disabled = true;
       const client = ensureSupabaseReady();
       const { error } = await client.from('v2_comments').delete().eq('id', cid).eq('user_id', currentUser.id);
       if (error) {
+        delCommentBtn.disabled = false;
         showToast(error.message || 'Could not delete comment.');
         return;
       }
-      await loadAllPosts();
-      rerenderActiveFeeds();
+
+      if (commentNode) {
+        commentNode.classList.add('comment-deleted-placeholder');
+        commentNode.style.minHeight = reservedHeight ? `${Math.ceil(reservedHeight)}px` : '64px';
+        commentNode.innerHTML = '<div class="comment-deleted-notice" role="status">✓ Comment deleted · Refresh to clear</div>';
+      }
+      // Update in-memory data without replacing the whole feed DOM.
+      allPosts.forEach((post) => {
+        post.comments = (post.comments || []).filter((comment) => comment.id !== cid);
+      });
       showToast('Comment deleted.');
       return;
     }
