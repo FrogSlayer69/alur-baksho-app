@@ -152,6 +152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeBoxSubtab = 'stories'; // 'stories' | 'chat' | 'members'
   let activeChatChannel = null;
   let notifChannel = null;
+  let reactionChannel = null;
   let presenceChannel = null;
   let heartbeatInterval = null;
 
@@ -170,9 +171,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   let notifications = [];
   let pendingInvites = [];
   let allPosts = [];
-  // Keep the algorithmic order stable during this page session. Engagement changes
-  // update counts, but do not move posts around while someone is reading.
+  // Feed ranking may update automatically, but never rearranges cards mid-scroll.
   let homeFeedOrderIds = null;
+  let homeFeedScrollActive = false;
+  let homeFeedNeedsResort = false;
+  let homeFeedNeedsDataRefresh = false;
+  let homeFeedScrollTimer = null;
+  let reactionRefreshTimer = null;
+
+  window.addEventListener('scroll', () => {
+    homeFeedScrollActive = true;
+    window.clearTimeout(homeFeedScrollTimer);
+    homeFeedScrollTimer = window.setTimeout(async () => {
+      homeFeedScrollActive = false;
+      if (homeFeedNeedsDataRefresh) {
+        homeFeedNeedsDataRefresh = false;
+        schedulePostReactionRefresh();
+      } else if (homeFeedNeedsResort && activeMainView === 'home' && homeFilterMode === 'all' && homeSortMode === 'algo') {
+        homeFeedNeedsResort = false;
+        renderHomeFeed();
+      }
+    }, 550);
+  }, { passive: true });
 
   // UI transient states
   const expandedCommentThreads = new Set(); // Collapsed by default (#1)
@@ -1280,18 +1300,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       // #13 Home is clean & global (Box stories stay strictly inside their own Box sections)
       visible = allPosts.filter((p) => !p.box_id);
       if (homeSortMode === 'algo') {
-        const byId = new Map(visible.map((post) => [post.id, post]));
-        if (!homeFeedOrderIds) {
-          visible = [...visible].sort((a, b) => computeHomeAlgorithmScore(b) - computeHomeAlgorithmScore(a));
-          homeFeedOrderIds = visible.map((post) => post.id);
-        } else {
+        const ranked = [...visible].sort((a, b) => computeHomeAlgorithmScore(b) - computeHomeAlgorithmScore(a));
+        if (homeFeedScrollActive && homeFeedOrderIds) {
+          // Keep the order the reader is looking at while their finger/mouse scrolls.
+          const byId = new Map(ranked.map((post) => [post.id, post]));
           const stableOrder = homeFeedOrderIds.map((id) => byId.get(id)).filter(Boolean);
           const alreadyShown = new Set(stableOrder.map((post) => post.id));
-          // Newly-created posts can appear, but existing posts never jump because
-          // a reaction/comment count changed. A page refresh recalculates ranking.
-          const newPosts = visible.filter((post) => !alreadyShown.has(post.id));
-          visible = [...newPosts, ...stableOrder];
+          const rankedIds = ranked.map((post) => post.id);
+          const stableIds = stableOrder.map((post) => post.id);
+          if (rankedIds.some((id, index) => id !== stableIds[index]) || rankedIds.length !== stableIds.length) {
+            homeFeedNeedsResort = true;
+          }
+          visible = [...stableOrder, ...ranked.filter((post) => !alreadyShown.has(post.id))];
           homeFeedOrderIds = visible.map((post) => post.id);
+        } else {
+          // While idle, immediately apply the latest engagement score—no page refresh needed.
+          visible = ranked;
+          homeFeedOrderIds = visible.map((post) => post.id);
+          homeFeedNeedsResort = false;
         }
       } else {
         visible = [...visible].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -2657,6 +2683,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
       })
       .join('');
+  }
+
+  function schedulePostReactionRefresh() {
+    window.clearTimeout(reactionRefreshTimer);
+    if (homeFeedScrollActive) {
+      homeFeedNeedsDataRefresh = true;
+      return;
+    }
+    reactionRefreshTimer = window.setTimeout(async () => {
+      if (homeFeedScrollActive) {
+        homeFeedNeedsDataRefresh = true;
+        return;
+      }
+      try {
+        await loadAllPosts();
+        if (activeMainView === 'home' && homeFilterMode === 'all') renderHomeFeed();
+      } catch (error) {
+        console.warn('Could not refresh Home ranking after a reaction change.', error);
+      }
+    }, 280);
+  }
+
+  function setupPostReactionsRealtime() {
+    if (!supabaseClient) return;
+    reactionChannel = supabaseClient
+      .channel('v2-home-post-reactions')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'v2_post_reactions' },
+        () => schedulePostReactionRefresh()
+      )
+      .subscribe();
   }
 
   function setupNotificationsRealtime() {
@@ -5559,6 +5617,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await Promise.all([loadSocialGraphAndNotifications(), loadAllPosts()]);
     await crispsController?.refresh();
     setupNotificationsRealtime();
+    setupPostReactionsRealtime();
     setupGlobalPresenceAndHeartbeat();
     checkAndSubscribeModerationNotices();
     syncSidebarQuoteFit();

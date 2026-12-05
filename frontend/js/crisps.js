@@ -1099,27 +1099,25 @@
       }
     });
 
-    // Arrow controls are independent of the story tap surface. Stop their pointer
-    // events here so a tap cannot accidentally be interpreted as a stage tap.
+    // Only the visible arrow buttons change stories. Tapping the photo/background
+    // must never navigate, so accidental taps cannot skip to another story.
     [viewerPrevBtn, viewerNextBtn].forEach((button) => {
       button?.addEventListener('pointerdown', (event) => {
+        // Stop the event reaching the story surface without cancelling the click.
         event.stopPropagation();
         viewerPaused = true;
+      });
+      button?.addEventListener('pointerup', () => {
+        viewerPaused = false;
+      });
+      button?.addEventListener('pointercancel', () => {
+        viewerPaused = false;
       });
       button?.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
         advanceViewer(button === viewerPrevBtn ? -1 : 1);
       });
-    });
-
-    // Instagram-style story navigation: left half = previous, right half = next.
-    // Ignore controls and author/music/reaction UI so their taps keep their own action.
-    viewerStage?.addEventListener('click', (event) => {
-      if (event.target.closest('button, a, input, [data-crisp-ov-id]')) return;
-      const rect = viewerStage.getBoundingClientRect();
-      const isRightHalf = event.clientX >= rect.left + rect.width / 2;
-      advanceViewer(isRightHalf ? 1 : -1);
     });
 
     viewerStage?.addEventListener('pointerdown', (event) => {
