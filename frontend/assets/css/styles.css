@@ -5714,3 +5714,113 @@ dialog.image-lightbox-modal[open] {
     max-height: 132px;
   }
 }
+
+
+/* Focus editor: keep two-axis drag responsive on touch and mouse devices. */
+.focus-stage-viewport {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.focus-stage-viewport img {
+  will-change: transform, object-position;
+}
+
+/* Crisp story avatar must remain a true circle even when nested avatar styles vary. */
+.crisp-card-avatar-ring {
+  width: 38px;
+  height: 38px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50% !important;
+}
+.crisp-card-avatar-ring .avatar,
+.crisp-card-avatar-ring .avatar img {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+  overflow: hidden;
+  object-fit: cover;
+}
+
+/* A deleted comment keeps its previous footprint until the next page refresh. */
+.comment-deleted-placeholder {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+.comment-deleted-notice {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-default);
+  border-radius: 10px;
+  color: var(--text-muted);
+  background: var(--bg-surface-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Optional expanded group-call workspace. */
+.alur-dom-call-overlay.is-fullscreen {
+  inset: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  z-index: 2000;
+}
+.alur-dom-call-overlay.is-fullscreen .alur-dom-tiles-grid {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-content: stretch;
+}
+.alur-dom-call-overlay.is-fullscreen .alur-dom-tile {
+  min-height: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+
+/* Direct crop positioning controls for profile photos. */
+.focus-position-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+.focus-position-controls label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.focus-position-controls input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent-strong);
+}
+.focus-position-controls span {
+  min-width: 34px;
+  color: var(--text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 460px) {
+  .focus-position-controls {
+    grid-template-columns: 1fr;
+  }
+}

@@ -21,6 +21,7 @@
     const roomTitleEl = document.getElementById('alur-dom-room-title');
     const hostBadgeEl = document.getElementById('alur-dom-host-badge');
     const minimizeBtn = document.getElementById('alur-dom-minimize-btn');
+    const fullscreenBtn = document.getElementById('alur-dom-fullscreen-btn');
     const tilesGrid = document.getElementById('alur-dom-tiles-grid');
 
     const micBtn = document.getElementById('alur-dom-mic-btn');
@@ -652,6 +653,13 @@
     minimizeBtn?.addEventListener('click', () => {
       const min = callOverlay.classList.toggle('is-minimized');
       minimizeBtn.textContent = min ? '🗖 Expand' : '🗕 Minimize';
+    });
+
+    fullscreenBtn?.addEventListener('click', () => {
+      const expanded = callOverlay.classList.toggle('is-fullscreen');
+      callOverlay.classList.remove('is-minimized');
+      fullscreenBtn.textContent = expanded ? '⤢ Exit full screen' : '⛶ Full screen';
+      minimizeBtn.textContent = '🗕 Minimize';
     });
 
     micBtn?.addEventListener('click', () => {
