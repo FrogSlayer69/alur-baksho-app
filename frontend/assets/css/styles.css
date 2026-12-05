@@ -5824,3 +5824,84 @@ dialog.image-lightbox-modal[open] {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Keep story navigation hit targets independent from the rendered story image. */
+.crisp-story-tap-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 50%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.crisp-story-tap-zone-prev { left: 0; }
+.crisp-story-tap-zone-next { right: 0; }
+.crisp-viewer-nav {
+  z-index: 12;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+/* Guarantee the story avatar backing and the picture itself are true circles. */
+.crisp-card-avatar-ring {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px;
+  min-height: 38px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden !important;
+  border-radius: 50% !important;
+  padding: 2px !important;
+}
+.crisp-card-avatar-ring .avatar,
+.crisp-card-avatar-ring .avatar img {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px;
+  min-height: 30px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+}
+.crisp-card-avatar-ring .avatar img {
+  display: block;
+  object-fit: cover;
+}
+
+/* Pan the crop preview in both axes, including square and wide source photos. */
+.focus-stage-viewport {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.focus-stage-viewport img {
+  will-change: transform;
+}
+
+/* Full-screen group call fallback plus dynamic viewport support on mobile browsers. */
+.alur-dom-call-overlay.is-fullscreen {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  z-index: 2000;
+}
