@@ -188,6 +188,8 @@
     const viewerOverlays = document.getElementById('crisp-viewer-overlays');
     const viewerPrevBtn = document.getElementById('crisp-prev-btn');
     const viewerNextBtn = document.getElementById('crisp-next-btn');
+    const viewerPrevZone = document.getElementById('crisp-tap-prev-zone');
+    const viewerNextZone = document.getElementById('crisp-tap-next-zone');
     const viewerReactBar = document.getElementById('crisp-viewer-react-bar');
 
     if (!stripSection || !trackEl) {
@@ -1099,9 +1101,9 @@
       }
     });
 
-    // Arrow controls are independent of the story tap surface. Stop their pointer
-    // events here so a tap cannot accidentally be interpreted as a stage tap.
-    [viewerPrevBtn, viewerNextBtn].forEach((button) => {
+    // The visible arrows and the two large transparent tap zones each own navigation.
+    // They do not depend on bubbling through the story photo/stage.
+    [viewerPrevBtn, viewerPrevZone].forEach((button) => {
       button?.addEventListener('pointerdown', (event) => {
         event.stopPropagation();
         viewerPaused = true;
@@ -1109,17 +1111,19 @@
       button?.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        advanceViewer(button === viewerPrevBtn ? -1 : 1);
+        advanceViewer(-1);
       });
     });
-
-    // Instagram-style story navigation: left half = previous, right half = next.
-    // Ignore controls and author/music/reaction UI so their taps keep their own action.
-    viewerStage?.addEventListener('click', (event) => {
-      if (event.target.closest('button, a, input, [data-crisp-ov-id]')) return;
-      const rect = viewerStage.getBoundingClientRect();
-      const isRightHalf = event.clientX >= rect.left + rect.width / 2;
-      advanceViewer(isRightHalf ? 1 : -1);
+    [viewerNextBtn, viewerNextZone].forEach((button) => {
+      button?.addEventListener('pointerdown', (event) => {
+        event.stopPropagation();
+        viewerPaused = true;
+      });
+      button?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        advanceViewer(1);
+      });
     });
 
     viewerStage?.addEventListener('pointerdown', (event) => {
