@@ -1099,10 +1099,31 @@
       }
     });
 
-    viewerPrevBtn?.addEventListener('click', () => advanceViewer(-1));
-    viewerNextBtn?.addEventListener('click', () => advanceViewer(1));
+    // Arrow controls are independent of the story tap surface. Stop their pointer
+    // events here so a tap cannot accidentally be interpreted as a stage tap.
+    [viewerPrevBtn, viewerNextBtn].forEach((button) => {
+      button?.addEventListener('pointerdown', (event) => {
+        event.stopPropagation();
+        viewerPaused = true;
+      });
+      button?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        advanceViewer(button === viewerPrevBtn ? -1 : 1);
+      });
+    });
 
-    viewerStage?.addEventListener('pointerdown', () => {
+    // Instagram-style story navigation: left half = previous, right half = next.
+    // Ignore controls and author/music/reaction UI so their taps keep their own action.
+    viewerStage?.addEventListener('click', (event) => {
+      if (event.target.closest('button, a, input, [data-crisp-ov-id]')) return;
+      const rect = viewerStage.getBoundingClientRect();
+      const isRightHalf = event.clientX >= rect.left + rect.width / 2;
+      advanceViewer(isRightHalf ? 1 : -1);
+    });
+
+    viewerStage?.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button, a, input')) return;
       viewerPaused = true;
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
