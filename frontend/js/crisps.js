@@ -1103,7 +1103,7 @@
     // must never navigate, so accidental taps cannot skip to another story.
     [viewerPrevBtn, viewerNextBtn].forEach((button) => {
       button?.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
+        // Stop the event reaching the story surface without cancelling the click.
         event.stopPropagation();
         viewerPaused = true;
       });
