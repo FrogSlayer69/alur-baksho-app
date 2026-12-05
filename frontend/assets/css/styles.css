@@ -5905,3 +5905,28 @@ dialog.image-lightbox-modal[open] {
   border-radius: 0 !important;
   z-index: 2000;
 }
+
+
+/* The profile photo and its backing ring stay circular in both story surfaces. */
+#crisp-viewer-avatar,
+#crisp-viewer-avatar img {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px;
+  min-height: 36px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+}
+#crisp-viewer-avatar {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.38);
+}
+#crisp-viewer-avatar img {
+  display: block;
+  object-fit: cover;
+}
