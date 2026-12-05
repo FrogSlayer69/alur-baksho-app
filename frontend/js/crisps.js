@@ -188,8 +188,6 @@
     const viewerOverlays = document.getElementById('crisp-viewer-overlays');
     const viewerPrevBtn = document.getElementById('crisp-prev-btn');
     const viewerNextBtn = document.getElementById('crisp-next-btn');
-    const viewerPrevZone = document.getElementById('crisp-tap-prev-zone');
-    const viewerNextZone = document.getElementById('crisp-tap-next-zone');
     const viewerReactBar = document.getElementById('crisp-viewer-react-bar');
 
     if (!stripSection || !trackEl) {
@@ -1101,28 +1099,24 @@
       }
     });
 
-    // The visible arrows and the two large transparent tap zones each own navigation.
-    // They do not depend on bubbling through the story photo/stage.
-    [viewerPrevBtn, viewerPrevZone].forEach((button) => {
+    // Only the visible arrow buttons change stories. Tapping the photo/background
+    // must never navigate, so accidental taps cannot skip to another story.
+    [viewerPrevBtn, viewerNextBtn].forEach((button) => {
       button?.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
         event.stopPropagation();
         viewerPaused = true;
+      });
+      button?.addEventListener('pointerup', () => {
+        viewerPaused = false;
+      });
+      button?.addEventListener('pointercancel', () => {
+        viewerPaused = false;
       });
       button?.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        advanceViewer(-1);
-      });
-    });
-    [viewerNextBtn, viewerNextZone].forEach((button) => {
-      button?.addEventListener('pointerdown', (event) => {
-        event.stopPropagation();
-        viewerPaused = true;
-      });
-      button?.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        advanceViewer(1);
+        advanceViewer(button === viewerPrevBtn ? -1 : 1);
       });
     });
 
