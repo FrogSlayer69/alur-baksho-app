@@ -188,8 +188,16 @@ async function openImageFocusEditor(file, options = {}) {
     focusYRange.value = String(Math.round(focusY));
     focusXLabel.textContent = `${Math.round(focusX)}%`;
     focusYLabel.textContent = `${Math.round(focusY)}%`;
-    stageImg.style.objectPosition = `${focusX}% ${focusY}%`;
-    stageImg.style.transform = `rotate(${rotateDeg}deg) scale(${zoom})`;
+
+    // Pan the image element itself, not only object-position. This gives portrait
+    // and landscape photos a real vertical and horizontal crop range.
+    const rect = viewport.getBoundingClientRect();
+    const maxShiftX = Math.max(0, (rect.width * (zoom - 1)) / 2);
+    const maxShiftY = Math.max(0, (rect.height * (zoom - 1)) / 2);
+    const shiftX = ((50 - focusX) / 50) * maxShiftX;
+    const shiftY = ((50 - focusY) / 50) * maxShiftY;
+    stageImg.style.objectPosition = '50% 50%';
+    stageImg.style.transform = `translate(${shiftX}px, ${shiftY}px) rotate(${rotateDeg}deg) scale(${zoom})`;
   }
 
   zoomRange.value = '100';
@@ -214,6 +222,10 @@ async function openImageFocusEditor(file, options = {}) {
       const dyPct = ((e.clientY - lastY) / Math.max(1, rect.height)) * 100;
       lastX = e.clientX;
       lastY = e.clientY;
+      if (zoom <= 1.001 && (Math.abs(dxPct) > 0.01 || Math.abs(dyPct) > 0.01)) {
+        zoom = 1.25;
+        zoomRange.value = '125';
+      }
       focusX = Math.min(100, Math.max(0, focusX - dxPct * 1.35));
       focusY = Math.min(100, Math.max(0, focusY - dyPct * 1.35));
       syncPreview();
@@ -229,10 +241,18 @@ async function openImageFocusEditor(file, options = {}) {
     };
     const onFocusX = () => {
       focusX = Math.min(100, Math.max(0, Number(focusXRange.value)));
+      if (Math.abs(focusX - 50) > 0.5 && zoom <= 1.001) {
+        zoom = 1.25;
+        zoomRange.value = '125';
+      }
       syncPreview();
     };
     const onFocusY = () => {
       focusY = Math.min(100, Math.max(0, Number(focusYRange.value)));
+      if (Math.abs(focusY - 50) > 0.5 && zoom <= 1.001) {
+        zoom = 1.25;
+        zoomRange.value = '125';
+      }
       syncPreview();
     };
 
