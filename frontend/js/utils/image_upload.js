@@ -129,6 +129,10 @@ function ensureFocusEditorDialog() {
         <button type="button" class="post-action" id="focus-reset-btn">Reset</button>
       </div>
     </div>
+    <div class="focus-position-controls">
+      <label>↔ Horizontal <input type="range" id="focus-x-range" min="0" max="100" value="50"><span id="focus-x-label">50%</span></label>
+      <label>↕ Vertical <input type="range" id="focus-y-range" min="0" max="100" value="50"><span id="focus-y-label">50%</span></label>
+    </div>
     <div class="dialog-actions" style="margin-top:14px;">
       <button type="button" class="button button-outline" id="focus-keep-original-btn">Use As-Is</button>
       <button type="button" class="button button-dark" id="focus-apply-btn">Apply Focus Frame</button>
@@ -156,6 +160,10 @@ async function openImageFocusEditor(file, options = {}) {
   const stageImg = dlg.querySelector('#focus-stage-img');
   const zoomRange = dlg.querySelector('#focus-zoom-range');
   const zoomLabel = dlg.querySelector('#focus-zoom-label');
+  const focusXRange = dlg.querySelector('#focus-x-range');
+  const focusYRange = dlg.querySelector('#focus-y-range');
+  const focusXLabel = dlg.querySelector('#focus-x-label');
+  const focusYLabel = dlg.querySelector('#focus-y-label');
   const titleEl = dlg.querySelector('#focus-editor-title');
   const hintEl = dlg.querySelector('#focus-editor-hint');
 
@@ -176,6 +184,10 @@ async function openImageFocusEditor(file, options = {}) {
 
   function syncPreview() {
     zoomLabel.textContent = `${zoom.toFixed(1)}×`;
+    focusXRange.value = String(Math.round(focusX));
+    focusYRange.value = String(Math.round(focusY));
+    focusXLabel.textContent = `${Math.round(focusX)}%`;
+    focusYLabel.textContent = `${Math.round(focusY)}%`;
     stageImg.style.objectPosition = `${focusX}% ${focusY}%`;
     stageImg.style.transform = `rotate(${rotateDeg}deg) scale(${zoom})`;
   }
@@ -215,6 +227,14 @@ async function openImageFocusEditor(file, options = {}) {
       zoom = Math.max(1, Math.min(3, Number(zoomRange.value) / 100));
       syncPreview();
     };
+    const onFocusX = () => {
+      focusX = Math.min(100, Math.max(0, Number(focusXRange.value)));
+      syncPreview();
+    };
+    const onFocusY = () => {
+      focusY = Math.min(100, Math.max(0, Number(focusYRange.value)));
+      syncPreview();
+    };
 
     const onRotLeft = () => {
       rotateDeg = (rotateDeg - 90 + 360) % 360;
@@ -239,6 +259,8 @@ async function openImageFocusEditor(file, options = {}) {
       viewport.removeEventListener('pointerup', onPointerUp);
       viewport.removeEventListener('pointercancel', onPointerUp);
       zoomRange.removeEventListener('input', onZoom);
+      focusXRange.removeEventListener('input', onFocusX);
+      focusYRange.removeEventListener('input', onFocusY);
       dlg.querySelector('#focus-rot-left-btn').removeEventListener('click', onRotLeft);
       dlg.querySelector('#focus-rot-right-btn').removeEventListener('click', onRotRight);
       dlg.querySelector('#focus-reset-btn').removeEventListener('click', onReset);
@@ -328,6 +350,8 @@ async function openImageFocusEditor(file, options = {}) {
     viewport.addEventListener('pointerup', onPointerUp);
     viewport.addEventListener('pointercancel', onPointerUp);
     zoomRange.addEventListener('input', onZoom);
+    focusXRange.addEventListener('input', onFocusX);
+    focusYRange.addEventListener('input', onFocusY);
     dlg.querySelector('#focus-rot-left-btn').addEventListener('click', onRotLeft);
     dlg.querySelector('#focus-rot-right-btn').addEventListener('click', onRotRight);
     dlg.querySelector('#focus-reset-btn').addEventListener('click', onReset);
