@@ -170,11 +170,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   let notifications = [];
   let pendingInvites = [];
   let allPosts = [];
-  // Keep algorithmic ranking from reshuffling cards while the user is actively scrolling.
-  let homeFeedScrollHoldUntil = 0;
-  window.addEventListener('scroll', () => {
-    homeFeedScrollHoldUntil = Date.now() + 1300;
-  }, { passive: true });
+  // Keep the algorithmic order stable during this page session. Engagement changes
+  // update counts, but do not move posts around while someone is reading.
+  let homeFeedOrderIds = null;
 
   // UI transient states
   const expandedCommentThreads = new Set(); // Collapsed by default (#1)
@@ -1282,20 +1280,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       // #13 Home is clean & global (Box stories stay strictly inside their own Box sections)
       visible = allPosts.filter((p) => !p.box_id);
       if (homeSortMode === 'algo') {
-        visible = [...visible].sort((a, b) => computeHomeAlgorithmScore(b) - computeHomeAlgorithmScore(a));
+        const byId = new Map(visible.map((post) => [post.id, post]));
+        if (!homeFeedOrderIds) {
+          visible = [...visible].sort((a, b) => computeHomeAlgorithmScore(b) - computeHomeAlgorithmScore(a));
+          homeFeedOrderIds = visible.map((post) => post.id);
+        } else {
+          const stableOrder = homeFeedOrderIds.map((id) => byId.get(id)).filter(Boolean);
+          const alreadyShown = new Set(stableOrder.map((post) => post.id));
+          // Newly-created posts can appear, but existing posts never jump because
+          // a reaction/comment count changed. A page refresh recalculates ranking.
+          const newPosts = visible.filter((post) => !alreadyShown.has(post.id));
+          visible = [...newPosts, ...stableOrder];
+          homeFeedOrderIds = visible.map((post) => post.id);
+        }
       } else {
         visible = [...visible].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      }
-
-      // Reactions can change ranking, but never move a card underneath someone's
-      // finger while they are reading. Keep the currently displayed order briefly.
-      if (Date.now() < homeFeedScrollHoldUntil) {
-        const currentIds = Array.from(homeFeedList.querySelectorAll('[data-post-id]'))
-          .map((node) => node.dataset.postId);
-        const byId = new Map(visible.map((post) => [post.id, post]));
-        const stableOrder = currentIds.map((id) => byId.get(id)).filter(Boolean);
-        const alreadyShown = new Set(stableOrder.map((post) => post.id));
-        visible = [...stableOrder, ...visible.filter((post) => !alreadyShown.has(post.id))];
       }
     }
 
@@ -4243,6 +4242,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('[data-sort]').forEach((pill) => {
     pill.addEventListener('click', () => {
       homeSortMode = pill.dataset.sort;
+      homeFeedOrderIds = null; // Explicit sort change is allowed to recalculate order.
       document.querySelectorAll('[data-sort]').forEach((p) => p.classList.toggle('active', p === pill));
       feedModeHeading.textContent =
         homeSortMode === 'algo' ? 'Box-Mates & Top Roasted Stories' : 'Latest Global Stories';
